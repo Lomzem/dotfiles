@@ -1,2 +1,3 @@
-policy:
-  allow_implicit_invocation: false
+interface:
+  display_name: "Architect"
+  short_description: "Sketch types, signatures, and module boundaries before code"
