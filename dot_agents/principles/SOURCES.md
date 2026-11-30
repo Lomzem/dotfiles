@@ -1,8 +1,8 @@
 # Sources and maintenance
 
-Adapted on 2026-11-02 from the 22 corresponding `principle-<name>/SKILL.md` files in [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack/skills), fetched from `main`. This is a local adaptation, not an automatically synchronized upstream installation. The original material is copyright 2026 Lauren Tan, under the [MIT license](LICENSE).
+Adapted from all 24 `principle-<name>/SKILL.md` files in [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack/skills). The initial 22 references were adapted on 2026-11-02 from `main`; `exhaust-the-design-space.md` and `never-block-on-the-human.md` were added on 2026-11-30 from pinned commit `4d5593ed7f5d978ab643800443aad3d8c131d289`. This is a local adaptation, not an automatically synchronized upstream installation. The original material is copyright 2026 Lauren Tan, under the [MIT license](LICENSE).
 
-The filenames map directly to upstream names. For example, `build-the-lever.md` comes from `pstack/skills/principle-build-the-lever/SKILL.md`. `exhaust-the-design-space` and `never-block-on-the-human` are outside this selection.
+The filenames map directly to upstream names. For example, `build-the-lever.md` comes from `pstack/skills/principle-build-the-lever/SKILL.md`.
 
 Local adaptations:
 
@@ -15,4 +15,4 @@ Local adaptations:
 - Root-cause work preserves legitimate explanatory comments. Experience prototypes answer an actual uncertainty.
 - Context management follows the user's existing model ownership and delegation rules.
 
-Compare future upstream changes with these adaptations before merging them. Matt Pocock skills remain independent and untouched by this layer.
+Compare future upstream changes with these adaptations before merging them.

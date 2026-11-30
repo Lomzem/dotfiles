@@ -5,6 +5,12 @@
 - Give a Sol delegate a closed brief: one deliverable, the constraints, the decisions already made, and a checkable completion criterion. It returns evidence (`file:line` references, quotes, command output) and options, and it stops at an open decision.
 - A Sol delegate edits files only when a tool generated the edit or I approved Sol code for that task.
 
+# Workflow
+
+- Proceed on reversible work without asking; pause only for irreversible actions (force-push, deploys, data deletion, external messages). Push back directly when an idea does not earn its place.
+- When a fork can be settled by running code, prototype it instead of asking. Use `architect` across module boundaries, `swarm` for parallel fan-out, `arena` for competing bakeoffs, `interrogate` for adversarial proof-based review, and `no-comments` before PR review.
+- Never hand the user a check you can run yourself. Label unmeasured claims as inferred or guess.
+
 # Pull requests
 
 - Council members: Claude Opus at `high`, GPT Sol at `xhigh`, Gemini Neon at `high`.
@@ -17,7 +23,8 @@
 # Context
 
 - **Principles:** Before substantive implementation, debugging, refactoring, or verification work, read `~/.agents/principles/README.md` and follow the references whose triggers apply. Reassess when the task enters a new phase.
-- At major task boundaries, update the existing task record with decisions, changed files, verification results, and remaining work needed to resume after a handoff or compaction.
+- **Scratch and plans:** Write throwaway files and temporary multi-phase plans to `/tmp/<task-slug>/`, not repo `.scratch/`. Delete temporary plans when the work lands. Ignore existing repo `.scratch/` files unless the user names a path.
+- When a repository defines a task record (such as `RICE.json` in chezmoi), update it at major task boundaries with decisions, changed files, verification results, and remaining work needed to resume after a handoff or compaction.
 
 # Secrets
 

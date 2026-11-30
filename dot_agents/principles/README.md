@@ -6,7 +6,7 @@ Read this index before substantive implementation, debugging, refactoring, or ve
 
 Match the current phase against every trigger below. Read each matching reference in full before making the decision it governs. Follow links between references when their triggers also apply. Reassess at phase changes and before declaring completion; load only the references relevant to that phase.
 
-These references complement task skills, including upstream Matt Pocock skills. Keep upstream files intact. Existing model ownership, authorization, secrets, repository rules, and explicit user decisions govern application. If a task skill conflicts with a principle, follow the more specific applicable instruction and report any material unresolved conflict.
+These references complement task skills. Existing model ownership, authorization, secrets, repository rules, and explicit user decisions govern application. If a task skill conflicts with a principle, follow the more specific applicable instruction and report any material unresolved conflict.
 
 In the final report, briefly name the principles that materially changed a choice and the choice or evidence they changed. A citation requires reading the full reference; listing names alone is not application. For delegated work, include the relevant reference paths and require the delegate to read them, within existing delegation rules.
 
@@ -22,6 +22,7 @@ In the final report, briefly name the principles that materially changed a choic
 | Shaping code with costly indirection or hidden mutable state | [Minimize Reader Load](minimize-reader-load.md) |
 | Planning a rewrite or migration with explicit verification boundaries | [Outcome-Oriented Execution](outcome-oriented-execution.md) |
 | Choosing product behavior, API usability, or feature scope | [Experience First](experience-first.md) |
+| Facing a novel UI interaction or architectural decision with no codebase precedent | [Exhaust the Design Space](exhaust-the-design-space.md) |
 | Nontrivial transformations, analyses, or verification need repeatable execution | [Build the Lever](build-the-lever.md) |
 | Stateful logic, growing branches, or repeated domain assumptions | [Model the Domain](model-the-domain.md) |
 | Wiring validation, error handling, or framework adapters | [Boundary Discipline](boundary-discipline.md) |
@@ -35,6 +36,7 @@ In the final report, briefly name the principles that materially changed a choic
 | Writing, changing, or evaluating tests | [Test Behavior, Not Implementation](test-behavior-not-implementation.md) |
 | Planning a measurement or reporting a measured improvement or regression | [Explain the Number](explain-the-number.md) |
 | Large outputs, repeated reads, or investigation fan-out threaten context | [Guard the Context Window](guard-the-context-window.md) |
+| Tempted to ask "should I do X?" on reversible work | [Never Block on the Human](never-block-on-the-human.md) |
 | A correction recurs or the same instruction needs repeating | [Encode Lessons in Structure](encode-lessons-in-structure.md) |
 
 Source attribution and local adaptations are recorded in [SOURCES.md](SOURCES.md).
