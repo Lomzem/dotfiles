@@ -9,7 +9,7 @@
 
 - Proceed on reversible work without asking; pause only for irreversible actions (force-push, deploys, data deletion, external messages). Push back directly when an idea does not earn its place.
 - When a fork can be settled by running code, prototype it instead of asking. Use `architect` across module boundaries, `blast-radius` before risky shared edits, and `tdd` when a bug has a cheap local regression test.
-- Keep multi-agent and explicit-request skills manual (`swarm`, `arena`, `interrogate`, `no-comments`, `grill-me`, `sharpen`, `correct`); suggest them when a task fits rather than running them unasked. If the user names a manual skill (for example `$name` or `/name`) and the harness did not dispatch it, read `~/.agents/skills/<name>/SKILL.md` directly and follow it.
+- Keep multi-agent and explicit-request skills manual (such as `swarm`, `arena`, `interrogate`, `no-comments`, `grill-me`, `sharpen`, `correct`); suggest them when a task fits rather than running them unasked. If the user names a manual skill (for example `$name` or `/name`) and the harness did not dispatch it, read `~/.agents/skills/<name>/SKILL.md` directly and follow it.
 - Never hand the user a check you can run yourself. Label unmeasured claims as inferred or guess.
 
 # Pull requests

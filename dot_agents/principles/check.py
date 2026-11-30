@@ -8,7 +8,7 @@ def main():
     root = Path(__file__).resolve().parent
     index = (root / "README.md").read_text()
     references = set(root.glob("*.md")) - {root / "README.md", root / "SOURCES.md"}
-    assert len(references) == 22, f"Expected 22 principles, found {len(references)}"
+    assert len(references) == 24, f"Expected 24 principles, found {len(references)}"
     linked = set()
     for document in root.glob("*.md"):
         for target in re.findall(r"\]\(([^)]+)\)", document.read_text()):
@@ -30,7 +30,7 @@ def main():
     assert "~/.agents/principles/README.md" in instructions, "Automatic pointer missing"
     for reference in references:
         assert "disable-model-invocation" not in reference.read_text(), f"{reference.name}: expected plain reference"
-    print("OK: 22 indexed principles, local links, automatic pointer, and both manual policies")
+    print(f"OK: {len(references)} indexed principles, local links, automatic pointer, and both manual policies")
 
 
 if __name__ == "__main__":

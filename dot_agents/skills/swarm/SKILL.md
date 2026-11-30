@@ -6,21 +6,26 @@ disable-model-invocation: true
 
 # Swarm
 
+Requires T3 Code orchestration (`orchestrator_capabilities` and `delegate_task`) for cross-provider runs, custom model options, or worktree isolation. For same-provider read-only fan-out with no extra settings, use the harness's native subagent tool per T3 rules; if T3 tools are absent when cross-provider or worktree isolation is required, stop and report that prerequisite.
+
 Track the four phases (Frame, Fan out, Aggregate, Report) before launching anything.
 
 ## Phase A: Frame
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape: partition into disjoint slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
-3. Pick worker models from `orchestrator_capabilities` following `~/.agents/global-instructions.md`:
-   - Read-only research, scouting, auditing, or verification slices: `gpt-6.2-sol` at `reasoningEffort: xhigh` (or `gpt-6-luna` at `reasoningEffort: xhigh` for high-volume bulk sharding).
-   - Code-editing slices: `gemini-4-neon` (Antigravity) or `claude-opus-5-5` at `effort: high` (run `t3-usage` first to pick `providerInstanceId`).
-   - For a model race, name each arm's provider and model up front.
-4. Isolate writes: use `isolation: "shared"` for read-only workers, and `isolation: "worktree"` (or disjoint `/tmp/swarm-<slug>/slice-<n>/` paths) whenever workers write files. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
+3. Resolve worker models from `orchestrator_capabilities` following `~/.agents/global-instructions.md`:
+   - Read-only research, scouting, auditing, or verification slices: latest GPT Sol at `reasoningEffort: xhigh` (use GPT Luna at `reasoningEffort: xhigh` only when the user asks for it or approves high-volume bulk sharding).
+   - Code-editing slices: latest Gemini Neon (Antigravity) or latest Claude Opus at `effort: high` (run `t3-usage` first to pick `providerInstanceId`).
+   - For a model race, name each arm's provider and model up front. Never substitute an explicitly named unavailable provider.
+4. Isolate writes:
+   - Read-only workers: use `isolation: "shared"` and do not edit the checkout while any shared worker is running.
+   - Writing workers: use `isolation: "worktree"` (note it starts from `HEAD` and excludes uncommitted edits) or disjoint `/tmp/swarm-<slug>/slice-<n>/` paths.
+   - When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out
 
-Launch all N workers in one parallel batch via T3 `delegate_task` (`mode: "async"`). Do not poll `task_status`; end your turn and let completion wake you.
+Launch all N workers in one parallel batch via `delegate_task` (`mode: "async"`, or native subagents when same-provider and shared with no extra settings). Do not poll `task_status`; end your turn and let completion wake you.
 
 Every brief stands alone and instructs the worker not to spawn subagents. Include:
 - Goal and scope

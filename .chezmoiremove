@@ -13,6 +13,7 @@
 .agents/skills/visual-report/template/src/lib/components/tabs.svelte
 
 # Removed Matt Pocock skills replaced by pstack and local workflow rules.
+# Note: chezmoi removes listed paths on every apply; delete an entry before reinstalling a skill with the same name.
 .agents/skills/ask-matt
 .agents/skills/code-review
 .agents/skills/codebase-design
