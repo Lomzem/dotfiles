@@ -21,7 +21,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
    - For design-only or read-only artifacts (or when the user approved Sol code for this task), add latest GPT Sol (`reasoningEffort: xhigh`, Codex).
    - Keep at least two runners. If a user-named provider or model is unavailable, report it and stop rather than substituting unasked. For default seats when a provider is unavailable, say so and proceed with available providers or repeat one with distinct framing.
 4. Isolate each candidate per [Separate Before Serializing Shared State](~/.agents/principles/separate-before-serializing-shared-state.md):
-   - **Git repositories:** Use `delegate_task` with `isolation: "worktree"`. Remember `isolation: "worktree"` starts from `HEAD` and excludes uncommitted edits; commit or cleanly stage/patch required base state before fanning out. T3 allocates each worktree path after spawn, so do not pre-assign a path in the brief.
+   - **Git repositories:** Use `delegate_task` with `isolation: "worktree"`. Remember `isolation: "worktree"` starts from `HEAD` and excludes both unstaged and staged edits; commit required base state first, or write tracked base edits with `git diff --binary HEAD > /tmp/arena-<slug>/base.patch` and instruct each candidate to run `git apply --check /tmp/arena-<slug>/base.patch && git apply /tmp/arena-<slug>/base.patch` in its worktree before starting. T3 allocates each worktree path after spawn, so do not pre-assign a path in the brief.
    - **Non-code artifacts:** Pre-assign disjoint `/tmp/arena-<slug>/candidate-<n>/` output directories.
 
 ## Phase B: Fan out
@@ -32,7 +32,7 @@ If a candidate produces no output or fails, proceed with N-1 and note the dropou
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, prepare neutral, anonymized candidate packages under `/tmp/arena-<slug>/candidate-<n>/` (for git repos, export each candidate's diff/files and rationale without provider or model names so the judge scores blind).
+After all Phase B candidates complete, prepare neutral, anonymized candidate packages under `/tmp/arena-<slug>/judge/candidate-<n>/` (copy each candidate's diff/files and rationale without provider or model names so the judge scores blind for both code and non-code runs).
 
 Launch one read-only judge via `delegate_task` from a vendor different from the parent:
 
