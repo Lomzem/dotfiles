@@ -7,11 +7,6 @@
 # Kitty theme now comes from rice-theme.conf.
 .config/kitty/current-theme.conf
 
-# visual-report now uses generated shadcn controls.
-.agents/skills/visual-report/template/src/lib/components/button.svelte
-.agents/skills/visual-report/template/src/lib/components/switch.svelte
-.agents/skills/visual-report/template/src/lib/components/tabs.svelte
-
 # Removed Matt Pocock skills replaced by pstack and local workflow rules.
 # Note: chezmoi removes listed paths on every apply; delete an entry before reinstalling a skill with the same name.
 .agents/skills/ask-matt
@@ -38,3 +33,6 @@
 .agents/skills/wayfinder
 .agents/skills/wizard
 .codex/skills-lock.json
+
+# Retired local skill.
+.agents/skills/visual-report

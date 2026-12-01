@@ -1,9 +1,0 @@
-# Every commit formats staged files, then runs the report's verification gate and stages the export.
-pre-commit:
-  piped: true
-  jobs:
-    - name: format
-      run: bunx prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
-    - name: verify
-      run: bun run verify && git add "$(basename "$PWD").html"
