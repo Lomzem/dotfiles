@@ -25,7 +25,6 @@
 .agents/skills/implement-spec
 .agents/skills/improve-codebase-architecture
 .agents/skills/prototype
-.agents/skills/research
 .agents/skills/retro
 .agents/skills/setup-matt-pocock-skills
 .agents/skills/tdd/mocking.md
