@@ -36,3 +36,6 @@
 
 # Retired local skill.
 .agents/skills/visual-report
+
+# Replaced by Impeccable (.agents/skills/impeccable).
+.agents/skills/frontend-design
