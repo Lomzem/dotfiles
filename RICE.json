@@ -454,5 +454,19 @@
     "symptom": "Noctalia reported the Mitsuha path, but a compositor capture of an empty workspace showed a solid gray wallpaper after the missing image had been restored.",
     "recovery": "Setting the same JPEG through a temporary symlink on the active output refreshed the image. Setting the original path again retained the image. Removed the temporary symlink and kept the active palette and fonts.",
     "verification": "After rice reapply, the wallpaper rendered on HDMI-A-1 and matched the Mitsuha image at 1.000 luminance correlation. A capture beside the focused window showed 37 distinct gray levels. Rice's current and previous setup records matched their pre-reapply values."
+  },
+  "reframe_skill": {
+    "date": "2026-12-03",
+    "status": "installed and discovery verified",
+    "decision": "Import the upstream pstack reframe skill and MIT license unchanged. Use the existing shared skills directory and add Codex metadata for explicit invocation.",
+    "changed_files": [
+      "dot_agents/skills/reframe/{SKILL.md,LICENSE,UPSTREAM.md,agents/openai.yaml}",
+      "RICE.json"
+    ],
+    "verification": [
+      "Scoped chezmoi diff and apply covered only the new skill. The installed skill and license match the pinned upstream files.",
+      "The configured T3 Codex app server lists reframe as an enabled user skill. Both configured Claude Code profiles and the installed Antigravity ACP server advertise /reframe."
+    ],
+    "remaining": []
   }
 }
