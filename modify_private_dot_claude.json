@@ -1,13 +1,26 @@
 #!/usr/bin/env python3
 import json
 import sys
+from pathlib import Path
 
 original = sys.stdin.read()
 config = json.loads(original) if original.strip() else {}
-server = {"type": "http", "url": "https://mcp.context7.com/mcp"}
 servers = config.setdefault("mcpServers", {})
-if servers.get("context7") == server:
+before = servers.copy()
+servers["context7"] = {"type": "http", "url": "https://mcp.context7.com/mcp"}
+budge_server = Path.home() / "proj" / "budge" / "scripts" / "agent.ts"
+if budge_server.is_file():
+    servers.setdefault(
+        "budge",
+        {
+            "type": "stdio",
+            "command": "/usr/bin/bun",
+            "args": ["--no-env-file", str(budge_server), "serve"],
+            "env": {},
+        },
+    )
+
+if servers == before:
     sys.stdout.write(original)
 else:
-    servers["context7"] = server
     sys.stdout.write(json.dumps(config, indent=2, ensure_ascii=False) + "\n")

@@ -23,6 +23,7 @@ AGENTS.md
 .githooks/**
 SECURITY.md
 RICE.json
+docs/budge-mcp.md
 docs/research
 docs/research/**
 tests

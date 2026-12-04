@@ -1,0 +1,17 @@
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+
+[skills.bundled]
+enabled = false
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+{{- $budgeServer := joinPath .chezmoi.homeDir "proj" "budge" "scripts" "agent.ts" }}
+{{- if stat $budgeServer }}
+
+[mcp_servers.budge]
+command = "/usr/bin/bun"
+args = ["--no-env-file", {{ $budgeServer | quote }}, "serve"]
+{{- end }}
