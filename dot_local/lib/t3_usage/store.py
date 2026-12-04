@@ -65,7 +65,7 @@ class InstanceCacheStore:
 
         snap_raw = raw.get("snapshot")
         snap = snapshot_from_dict(instance_id, snap_raw) if isinstance(snap_raw, dict) else None
-        if snap is not None and snap.source == "claude-probe":
+        if snap is not None and snap.source.endswith("-probe"):
             snap = UsageSnapshot(
                 instance_id=snap.instance_id,
                 source="tool-cache",

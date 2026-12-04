@@ -11,10 +11,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .models import (
-    CLAUDE_DRIVER,
+    ANTIGRAVITY_DRIVER,
     DEFAULT_TTL_SECONDS,
     ERROR_COOLDOWN_SECONDS,
     FIVE_HOUR_FLOOR_PERCENT,
+    OPUS_EFFORT_OPTION_IDS,
     SCHEMA_VERSION,
     THROTTLE_COOLDOWN_SECONDS,
     WEEKLY_FLOOR_PERCENT,
@@ -26,11 +27,12 @@ from .models import (
     format_duration,
     format_iso_utc,
     load_provider_specs,
+    parse_antigravity_probe_payload,
     parse_claude_probe_payload,
     parse_t3_cache_snapshot,
 )
 from .policy import evaluate_provider, needs_refresh, recommend_opus, window_reset_passed
-from .probe import DEFAULT_PROBE_TIMEOUT_SECONDS, probe_claude_usage
+from .probe import DEFAULT_PROBE_TIMEOUT_SECONDS, probe_usage
 from .store import InstanceCacheStore, pick_newest_snapshot
 
 ProbeFn = Callable[[ProviderSpec, float], tuple[dict[str, Any] | None, ProviderError | None]]
@@ -61,7 +63,7 @@ def _resolve_provider(
     t3_cache_path = t3_dir / "caches" / f"{spec.instance_id}.json"
     t3_snap = parse_t3_cache_snapshot(spec.instance_id, t3_cache_path)
 
-    if spec.driver != CLAUDE_DRIVER:
+    if spec.driver not in OPUS_EFFORT_OPTION_IDS:
         return evaluate_provider(spec, t3_snap, now, ttl_seconds)
 
     cached = store.read(spec.instance_id)
@@ -94,19 +96,22 @@ def _resolve_provider(
         raw_payload, probe_err = probe_fn(spec, probe_timeout)
         checked_now = now_fn()
         if probe_err is not None or raw_payload is None:
-            err = probe_err or ProviderError("probe_failed", "Claude usage probe returned no data.")
+            err = probe_err or ProviderError("probe_failed", "Usage probe returned no data.")
             cooldown = THROTTLE_COOLDOWN_SECONDS if err.code == "lookup_throttled" else ERROR_COOLDOWN_SECONDS
             store.record_failure(spec.instance_id, best, err, checked_now, cooldown)
             return evaluate_provider(spec, best, checked_now, ttl_seconds, error=err)
 
-        fresh_snap, parse_err = parse_claude_probe_payload(
+        parse_payload = (
+            parse_antigravity_probe_payload if spec.driver == ANTIGRAVITY_DRIVER else parse_claude_probe_payload
+        )
+        fresh_snap, parse_err = parse_payload(
             spec.instance_id,
             raw_payload,
             checked_now,
             reset_credits=t3_snap.reset_credits if t3_snap is not None else None,
         )
         if parse_err is not None or fresh_snap is None:
-            err = parse_err or ProviderError("invalid_probe_response", "Failed to parse Claude usage payload.")
+            err = parse_err or ProviderError("invalid_probe_response", "Failed to parse usage payload.")
             store.record_failure(spec.instance_id, best, err, checked_now, ERROR_COOLDOWN_SECONDS)
             return evaluate_provider(spec, best, checked_now, ttl_seconds, error=err)
 
@@ -124,7 +129,7 @@ def collect_report(
     no_refresh: bool = False,
     probe_timeout: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
     now: datetime | None = None,
-    probe_fn: ProbeFn = probe_claude_usage,
+    probe_fn: ProbeFn = probe_usage,
 ) -> dict[str, Any]:
     now_fn: Callable[[], datetime] = (lambda: now) if now is not None else (lambda: datetime.now(timezone.utc))
     specs = load_provider_specs(t3_dir, include_all=include_all)
@@ -235,6 +240,7 @@ def _serialize_report(
             "providerInstanceId": recommendation.provider_instance_id,
             "displayName": recommendation.display_name,
             "model": recommendation.model,
+            "effortOptionId": recommendation.effort_option_id,
             "lowHeadroom": recommendation.low_headroom,
             "reason": recommendation.reason,
         }
@@ -264,6 +270,8 @@ def format_text_report(report: dict[str, Any]) -> str:
     rec = report.get("recommended")
     if isinstance(rec, dict):
         model_str = f" model={rec['model']}" if rec.get("model") else ""
+        if rec.get("effortOptionId"):
+            model_str += f" effortOption={rec['effortOptionId']}"
         tag = "RECOMMENDED (LOW HEADROOM)" if rec.get("lowHeadroom") else "RECOMMENDED"
         lines.append(
             f"{tag}: {rec['providerInstanceId']} ({rec['displayName']}){model_str} - {rec['reason']}"
@@ -304,7 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
     fmt.add_argument("--text", action="store_true", help="Output compact text (default).")
     fmt.add_argument("--json", action="store_true", help="Output structured JSON.")
     parser.add_argument("--all", action="store_true", help="Include all enabled T3 providers, not only Claude/Opus.")
-    parser.add_argument("--refresh", action="store_true", help="Force a live Claude probe even within the cache TTL.")
+    parser.add_argument("--refresh", action="store_true", help="Force a live usage probe even within the cache TTL.")
     parser.add_argument("--no-refresh", action="store_true", help="Read cached snapshots only; never run live probes.")
     parser.add_argument(
         "--ttl",

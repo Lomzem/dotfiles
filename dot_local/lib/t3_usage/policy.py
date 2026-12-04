@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 from typing import Iterable
 
 from .models import (
-    CLAUDE_DRIVER,
     FIVE_HOUR_FLOOR_PERCENT,
+    OPUS_EFFORT_OPTION_IDS,
     WEEKLY_FLOOR_PERCENT,
     ProviderError,
     ProviderReport,
@@ -39,25 +39,30 @@ def needs_refresh(
     return False, "fresh"
 
 
+# Claude window ids, then the Antigravity third-party pool that serves Claude (Gemini windows never apply).
+_OPUS_FIVE_HOUR_IDS = ("five_hour", "3p-5h")
+_OPUS_WEEKLY_IDS = ("seven_day", "seven_day_opus", "3p-weekly")
+
+
 def _applicable_opus_windows(windows: Iterable[UsageWindow]) -> list[UsageWindow]:
     result: list[UsageWindow] = []
     for w in windows:
-        if w.id in ("five_hour", "seven_day", "seven_day_opus"):
+        if w.id in _OPUS_FIVE_HOUR_IDS + _OPUS_WEEKLY_IDS:
             result.append(w)
         elif w.model_scope and "opus" in w.model_scope.lower():
             result.append(w)
     return result
 
 
-def _find_window(windows: Iterable[UsageWindow], win_id: str) -> UsageWindow | None:
+def _five_hour_window(windows: Iterable[UsageWindow]) -> UsageWindow | None:
     for w in windows:
-        if w.id == win_id:
+        if w.id in _OPUS_FIVE_HOUR_IDS:
             return w
     return None
 
 
 def _weekly_windows(windows: Iterable[UsageWindow]) -> list[UsageWindow]:
-    return [w for w in windows if w.id in ("seven_day", "seven_day_opus") or w.kind == "weekly"]
+    return [w for w in _applicable_opus_windows(windows) if w.id in _OPUS_WEEKLY_IDS or w.kind == "weekly"]
 
 
 def _effective_weekly_remaining(windows: Iterable[UsageWindow]) -> float | None:
@@ -112,7 +117,7 @@ def evaluate_provider(
 
     applicable = (
         _applicable_opus_windows(snapshot.windows)
-        if spec.driver == CLAUDE_DRIVER
+        if spec.driver in OPUS_EFFORT_OPTION_IDS
         else list(snapshot.windows)
     )
     if not applicable:
@@ -162,8 +167,8 @@ def evaluate_provider(
             error=error,
         )
 
-    if spec.driver == CLAUDE_DRIVER:
-        five_h = _find_window(applicable, "five_hour")
+    if spec.driver in OPUS_EFFORT_OPTION_IDS:
+        five_h = _five_hour_window(applicable)
         weekly_rem = _effective_weekly_remaining(applicable)
         below_5h = five_h is not None and float(five_h.remaining_percent) < FIVE_HOUR_FLOOR_PERCENT
         below_7d = weekly_rem is not None and weekly_rem < WEEKLY_FLOOR_PERCENT
@@ -216,7 +221,7 @@ def recommend_opus(
     reports: list[ProviderReport],
     now: datetime,
 ) -> tuple[Recommendation | None, str]:
-    opus = [r for r in reports if r.spec.driver == CLAUDE_DRIVER]
+    opus = [r for r in reports if r.spec.driver in OPUS_EFFORT_OPTION_IDS]
     if not opus:
         return None, "no enabled Claude Opus provider instances found"
 
@@ -231,7 +236,7 @@ def recommend_opus(
         assert r.snapshot is not None
         wk_reset = _effective_weekly_reset(r.snapshot.windows, now)
         has_active_weekly = 0 if wk_reset is not None else 1
-        five_h = _find_window(r.snapshot.windows, "five_hour")
+        five_h = _five_hour_window(r.snapshot.windows)
         five_h_rem = float(five_h.remaining_percent) if five_h is not None else 100.0
         wk_rem = _effective_weekly_remaining(r.snapshot.windows)
         wk_rem_val = wk_rem if wk_rem is not None else 100.0
@@ -241,7 +246,7 @@ def recommend_opus(
         ranked = sorted(eligible, key=eligible_sort_key)
         winner = ranked[0]
         assert winner.snapshot is not None
-        w_five = _find_window(winner.snapshot.windows, "five_hour")
+        w_five = _five_hour_window(winner.snapshot.windows)
         w_wk_rem = _effective_weekly_remaining(winner.snapshot.windows)
         w_wk_reset = _effective_weekly_reset(winner.snapshot.windows, now)
 
@@ -276,7 +281,7 @@ def recommend_opus(
                     f"with {_fmt_pct(w_five.remaining_percent if w_five else None)} 5h and {_fmt_pct(w_wk_rem)} 7d remaining"
                 )
             else:
-                r_five = _find_window(runner.snapshot.windows, "five_hour")
+                r_five = _five_hour_window(runner.snapshot.windows)
                 reason = (
                     f"more headroom on tie-break ({_fmt_pct(w_five.remaining_percent if w_five else None)} 5h vs "
                     f"{_fmt_pct(r_five.remaining_percent if r_five else None)} on {runner.spec.instance_id})"
@@ -288,6 +293,7 @@ def recommend_opus(
                 display_name=winner.spec.display_name,
                 model=winner.spec.model,
                 low_headroom=False,
+                effort_option_id=OPUS_EFFORT_OPTION_IDS[winner.spec.driver],
                 reason=reason,
             ),
             reason,
@@ -297,14 +303,14 @@ def recommend_opus(
         def low_sort_key(r: ProviderReport) -> tuple[float, float, int, datetime, str]:
             assert r.snapshot is not None
             bottleneck = _bottleneck_remaining(r.snapshot.windows)
-            five_h = _find_window(r.snapshot.windows, "five_hour")
+            five_h = _five_hour_window(r.snapshot.windows)
             five_h_rem = float(five_h.remaining_percent) if five_h is not None else 100.0
             wk_reset = _effective_weekly_reset(r.snapshot.windows, now)
             return (-bottleneck, -five_h_rem, 0 if wk_reset else 1, wk_reset or far_future, r.spec.instance_id)
 
         winner = sorted(low_headroom, key=low_sort_key)[0]
         assert winner.snapshot is not None
-        w_five = _find_window(winner.snapshot.windows, "five_hour")
+        w_five = _five_hour_window(winner.snapshot.windows)
         w_wk_rem = _effective_weekly_remaining(winner.snapshot.windows)
         reason = (
             f"low-headroom warning: all usable Opus instances are below safety floor; "
@@ -317,6 +323,7 @@ def recommend_opus(
                 display_name=winner.spec.display_name,
                 model=winner.spec.model,
                 low_headroom=True,
+                effort_option_id=OPUS_EFFORT_OPTION_IDS[winner.spec.driver],
                 reason=reason,
             ),
             reason,

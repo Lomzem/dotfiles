@@ -16,6 +16,9 @@ FIVE_HOUR_FLOOR_PERCENT = 15.0
 WEEKLY_FLOOR_PERCENT = 10.0
 
 CLAUDE_DRIVER = "claudeAgent"
+ANTIGRAVITY_DRIVER = "antigravity"
+# Drivers that can serve Claude Opus, mapped to the T3 model option id that carries reasoning effort.
+OPUS_EFFORT_OPTION_IDS = {CLAUDE_DRIVER: "effort", ANTIGRAVITY_DRIVER: "thought_level"}
 
 
 def parse_iso_utc(raw: Any) -> datetime | None:
@@ -131,6 +134,7 @@ class Recommendation:
     model: str | None
     low_headroom: bool
     reason: str
+    effort_option_id: str | None = None
 
 
 def _read_json_file(path: Path) -> dict[str, Any] | None:
@@ -160,7 +164,7 @@ def _pick_model_slug(cache_data: dict[str, Any] | None, driver: str) -> str | No
             first_slug = slug
         if entry.get("isDefault") is True and default_slug is None:
             default_slug = slug
-        if driver == CLAUDE_DRIVER and "opus" in slug.lower():
+        if driver in OPUS_EFFORT_OPTION_IDS and "opus" in slug.lower():
             return slug
     return default_slug or first_slug
 
@@ -288,6 +292,67 @@ def parse_claude_probe_payload(
     )
 
 
+def parse_antigravity_probe_payload(
+    instance_id: str,
+    payload: dict[str, Any],
+    checked_at: datetime,
+    reset_credits: ResetCredits | None = None,
+) -> tuple[UsageSnapshot | None, ProviderError | None]:
+    """Parse `antigravity usage --json`; a disabled bucket counts as 0% remaining."""
+    if not isinstance(payload, dict) or payload.get("status") != "SUCCESS":
+        return None, ProviderError("invalid_probe_response", "Antigravity usage probe did not report SUCCESS.")
+    command = payload.get("command")
+    data = command.get("data") if isinstance(command, dict) else None
+    groups = data.get("groups") if isinstance(data, dict) else None
+    windows: list[UsageWindow] = []
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict) or not isinstance(group.get("buckets"), list):
+            continue
+        group_name = group.get("name") if isinstance(group.get("name"), str) else ""
+        for bucket in group["buckets"]:
+            if not isinstance(bucket, dict) or not isinstance(bucket.get("id"), str) or not bucket["id"].strip():
+                continue
+            fraction = bucket.get("remaining_fraction")
+            if bucket.get("disabled") is True:
+                fraction = 0
+            if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
+                continue
+            rem = _clamp_remaining(100.0 - 100.0 * float(fraction))
+            assert rem is not None
+            weekly = bucket.get("window") == "weekly"
+            windows.append(
+                UsageWindow(
+                    id=bucket["id"].strip(),
+                    kind="weekly" if weekly else "session",
+                    label=f"{group_name} · {'Weekly' if weekly else '5-hour'}",
+                    remaining_percent=rem,
+                    resets_at=parse_iso_utc(bucket.get("reset_time")),
+                    window_duration_mins=10080 if weekly else 300,
+                )
+            )
+    if not windows:
+        return None, ProviderError("empty_usage_windows", "Antigravity probe returned no parseable quota windows.")
+    return (
+        UsageSnapshot(
+            instance_id=instance_id,
+            source="antigravity-probe",
+            checked_at=checked_at,
+            windows=tuple(windows),
+            reset_credits=reset_credits,
+        ),
+        None,
+    )
+
+
+def _antigravity_binary(t3_dir: Path) -> str | None:
+    """Resolve the T3-managed antigravity CLI from tools/antigravity-acp/<platform>/active.json."""
+    for active in sorted((t3_dir / "tools" / "antigravity-acp").glob("*/active.json")):
+        release = (_read_json_file(active) or {}).get("releaseId")
+        if isinstance(release, str) and release.strip():
+            return str(active.parent / "versions" / release.strip() / "antigravity")
+    return None
+
+
 def load_provider_specs(t3_dir: Path, include_all: bool = False) -> list[ProviderSpec]:
     settings_path = t3_dir / "userdata" / "settings.json"
     caches_dir = t3_dir / "caches"
@@ -305,7 +370,7 @@ def load_provider_specs(t3_dir: Path, include_all: bool = False) -> list[Provide
             if enabled is False:
                 continue
             driver = str(raw.get("driver") or "")
-            if not include_all and driver != CLAUDE_DRIVER:
+            if not include_all and driver not in OPUS_EFFORT_OPTION_IDS:
                 continue
             cache_data = _read_json_file(caches_dir / f"{instance_id}.json")
             display = raw.get("displayName")
@@ -314,6 +379,8 @@ def load_provider_specs(t3_dir: Path, include_all: bool = False) -> list[Provide
                 display = cache_display if isinstance(cache_display, str) and cache_display.strip() else instance_id
             cfg = raw.get("config") if isinstance(raw.get("config"), dict) else {}
             binary_path = cfg.get("binaryPath")
+            if driver == ANTIGRAVITY_DRIVER and not binary_path:
+                binary_path = _antigravity_binary(t3_dir)
             home_path = cfg.get("homePath")
             specs.append(
                 ProviderSpec(
@@ -338,7 +405,7 @@ def load_provider_specs(t3_dir: Path, include_all: bool = False) -> list[Provide
             driver = cache_data.get("driver")
             if not isinstance(instance_id, str) or not isinstance(driver, str) or instance_id in seen:
                 continue
-            if not include_all and driver != CLAUDE_DRIVER:
+            if not include_all and driver not in OPUS_EFFORT_OPTION_IDS:
                 continue
             display = cache_data.get("displayName")
             specs.append(
@@ -347,14 +414,16 @@ def load_provider_specs(t3_dir: Path, include_all: bool = False) -> list[Provide
                     driver=driver,
                     display_name=display.strip() if isinstance(display, str) and display.strip() else instance_id,
                     enabled=True,
-                    binary_path="claude" if driver == CLAUDE_DRIVER else None,
+                    binary_path="claude" if driver == CLAUDE_DRIVER else (
+                        _antigravity_binary(t3_dir) if driver == ANTIGRAVITY_DRIVER else None
+                    ),
                     home_path=None,
                     model=_pick_model_slug(cache_data, driver),
                 )
             )
             seen.add(instance_id)
 
-    specs.sort(key=lambda s: (0 if s.driver == CLAUDE_DRIVER else 1, s.instance_id))
+    specs.sort(key=lambda s: (0 if s.driver in OPUS_EFFORT_OPTION_IDS else 1, s.instance_id))
     return specs
 
 

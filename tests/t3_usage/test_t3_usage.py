@@ -140,6 +140,227 @@ def _probe_payload(five_used: float, five_reset: datetime | None, seven_used: fl
     }
 
 
+ANTIGRAVITY_PROVIDER = {"antigravity": {"driver": "antigravity", "enabled": True, "displayName": "Antigravity"}}
+
+
+def _antigravity_cache_doc(
+    *,
+    checked_at: datetime,
+    p3_5h_used: float,
+    p3_weekly_used: float,
+    p3_weekly_reset: datetime,
+    gemini_weekly_used: float,
+) -> dict:
+    return {
+        "instanceId": "antigravity",
+        "driver": "antigravity",
+        "displayName": "Antigravity",
+        "enabled": True,
+        "models": [
+            {"slug": "gemini-4-neon", "isDefault": True},
+            {"slug": "claude-opus-5-5", "isDefault": None},
+        ],
+        "usageLimits": {
+            "checkedAt": format_iso_utc(checked_at),
+            "windows": [
+                {"id": "3p-5h", "kind": "session", "label": "Claude and GPT models · 5-hour",
+                 "usedPercent": p3_5h_used, "resetsAt": format_iso_utc(NOW + timedelta(hours=4)), "windowDurationMins": 300},
+                {"id": "gemini-5h", "kind": "session", "label": "Gemini Models · 5-hour",
+                 "usedPercent": 0, "windowDurationMins": 300},
+                {"id": "3p-weekly", "kind": "weekly", "label": "Claude and GPT models · Weekly",
+                 "usedPercent": p3_weekly_used, "resetsAt": format_iso_utc(p3_weekly_reset), "windowDurationMins": 10080},
+                {"id": "gemini-weekly", "kind": "weekly", "label": "Gemini Models · Weekly",
+                 "usedPercent": gemini_weekly_used, "resetsAt": format_iso_utc(NOW + timedelta(days=3)), "windowDurationMins": 10080},
+            ],
+        },
+    }
+
+
+def _install_antigravity_stub(t3_dir: Path, log_file: Path, *, exit_code: int = 0, p3_5h_disabled: bool = False) -> None:
+    """Install a fake T3-managed antigravity CLI that answers `usage --json`."""
+    root = t3_dir / "tools" / "antigravity-acp" / "linux-x64"
+    _write_json(root / "active.json", {"releaseId": "rel123"})
+    payload = {
+        "status": "SUCCESS",
+        "command": {
+            "name": "usage",
+            "data": {
+                "groups": [
+                    {"name": "Gemini Models", "buckets": [
+                        {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0,
+                         "reset_time": format_iso_utc(NOW + timedelta(days=3))},
+                        {"id": "gemini-5h", "window": "5h", "disabled": True, "remaining_fraction": 0.99},
+                    ]},
+                    {"name": "Claude and GPT models", "buckets": [
+                        {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 0.75,
+                         "reset_time": format_iso_utc(NOW + timedelta(days=2))},
+                        {"id": "3p-5h", "window": "5h", "remaining_fraction": 0.8,
+                         "reset_time": format_iso_utc(NOW + timedelta(hours=3)),
+                         **({"disabled": True} if p3_5h_disabled else {})},
+                    ]},
+                ]
+            },
+        },
+    }
+    stub = root / "versions" / "rel123" / "antigravity"
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text(
+        f"""#!/usr/bin/env python3
+import sys
+with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
+    fh.write(" ".join(sys.argv[1:]) + "\\n")
+if {exit_code}:
+    sys.stderr.write("not signed in\\n")
+    sys.exit({exit_code})
+print({json.dumps(payload)!r})
+""",
+        encoding="utf-8",
+    )
+    stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+
+
+class TestAntigravityOpus(unittest.TestCase):
+    def _env(self, root: Path, antigravity_cache: dict) -> tuple[Path, Path]:
+        t3_dir, cache_dir = _make_t3_env(
+            root,
+            claude_agent_cache=_cache_doc(
+                "claudeAgent",
+                "Claude",
+                checked_at=NOW - timedelta(seconds=10),
+                five_used=10,
+                five_reset=NOW + timedelta(hours=4),
+                seven_used=10,
+                seven_reset=NOW + timedelta(days=6),
+            ),
+            claude_team_cache=_cache_doc(
+                "claudeTeam",
+                "AJA",
+                checked_at=NOW - timedelta(seconds=10),
+                five_used=10,
+                five_reset=NOW + timedelta(hours=4),
+                seven_used=97,
+                seven_reset=NOW + timedelta(days=1),
+            ),
+            extra_providers=ANTIGRAVITY_PROVIDER,
+        )
+        _write_json(t3_dir / "caches" / "antigravity.json", antigravity_cache)
+        return t3_dir, cache_dir
+
+    def test_exhausted_gemini_pool_does_not_block_opus_and_recommendation_names_thought_level(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            t3_dir, cache_dir = self._env(
+                Path(tmp),
+                _antigravity_cache_doc(
+                    checked_at=NOW - timedelta(seconds=10),
+                    p3_5h_used=5,
+                    p3_weekly_used=3,
+                    p3_weekly_reset=NOW + timedelta(days=2),
+                    gemini_weekly_used=100,
+                ),
+            )
+
+            def fail_if_called(spec: ProviderSpec, _timeout: float):
+                raise AssertionError("fresh cache should not invoke probe")
+
+            report = collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW, probe_fn=fail_if_called)
+
+            by_id = {p["providerInstanceId"]: p for p in report["providers"]}
+            self.assertEqual(by_id["antigravity"]["status"], "eligible")
+            rec = report["recommended"]
+            self.assertEqual(rec["providerInstanceId"], "antigravity")
+            self.assertEqual(rec["model"], "claude-opus-5-5")
+            self.assertEqual(rec["effortOptionId"], "thought_level")
+            self.assertIn("95% 5h and 97% 7d", rec["reason"])
+            self.assertIn("effortOption=thought_level", format_text_report(report).splitlines()[0])
+
+    def test_3p_weekly_below_floor_is_not_eligible(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            t3_dir, cache_dir = self._env(
+                Path(tmp),
+                _antigravity_cache_doc(
+                    checked_at=NOW - timedelta(seconds=10),
+                    p3_5h_used=5,
+                    p3_weekly_used=95,
+                    p3_weekly_reset=NOW + timedelta(days=2),
+                    gemini_weekly_used=0,
+                ),
+            )
+            report = collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW, no_refresh=True)
+
+            by_id = {p["providerInstanceId"]: p for p in report["providers"]}
+            self.assertEqual(by_id["antigravity"]["status"], "low_headroom")
+            self.assertEqual(report["recommended"]["providerInstanceId"], "claudeAgent")
+            self.assertEqual(report["recommended"]["effortOptionId"], "effort")
+
+    def test_stale_cache_runs_live_cli_probe_and_failure_falls_back_to_cache(self) -> None:
+        stale_cache = _antigravity_cache_doc(
+            checked_at=NOW - timedelta(minutes=10),
+            p3_5h_used=50,
+            p3_weekly_used=50,
+            p3_weekly_reset=NOW + timedelta(days=2),
+            gemini_weekly_used=100,
+        )
+        with self.subTest("probe succeeds"), tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t3_dir, cache_dir = self._env(root, stale_cache)
+            log = root / "agy.log"
+            _install_antigravity_stub(t3_dir, log)
+
+            report = collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW)
+
+            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["usage --json"])
+            agy = {p["providerInstanceId"]: p for p in report["providers"]}["antigravity"]
+            self.assertEqual(agy["freshness"], "fresh")
+            self.assertEqual(agy["status"], "eligible")
+            wins = {w["id"]: w["remainingPercent"] for w in agy["windows"]}
+            self.assertEqual(wins["3p-5h"], 80)
+            self.assertEqual(wins["3p-weekly"], 75)
+            self.assertEqual(wins["gemini-5h"], 0)  # disabled bucket is unusable
+            self.assertEqual(report["recommended"]["providerInstanceId"], "antigravity")
+
+            # The probe result is cached; a second call inside the TTL does not re-run the CLI.
+            collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW + timedelta(seconds=30))
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 1)
+
+        with self.subTest("probe fails"), tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t3_dir, cache_dir = self._env(root, stale_cache)
+            log = root / "agy.log"
+            _install_antigravity_stub(t3_dir, log, exit_code=1)
+
+            report = collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW)
+
+            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["usage --json"])
+            agy = {p["providerInstanceId"]: p for p in report["providers"]}["antigravity"]
+            self.assertEqual(agy["freshness"], "stale")
+            self.assertEqual(agy["status"], "unknown")
+            self.assertEqual(agy["source"], "t3-cache")
+            self.assertIsNotNone(agy["error"])
+            self.assertEqual({w["id"]: w["remainingPercent"] for w in agy["windows"]}["3p-5h"], 50)
+            self.assertEqual(report["recommended"]["providerInstanceId"], "claudeAgent")
+
+    def test_disabled_3p_bucket_makes_antigravity_unusable_for_opus(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t3_dir, cache_dir = self._env(
+                root,
+                _antigravity_cache_doc(
+                    checked_at=NOW - timedelta(minutes=10),
+                    p3_5h_used=0,
+                    p3_weekly_used=0,
+                    p3_weekly_reset=NOW + timedelta(days=2),
+                    gemini_weekly_used=0,
+                ),
+            )
+            _install_antigravity_stub(t3_dir, root / "agy.log", p3_5h_disabled=True)
+
+            report = collect_report(t3_dir=t3_dir, cache_dir=cache_dir, now=NOW)
+
+            agy = {p["providerInstanceId"]: p for p in report["providers"]}["antigravity"]
+            self.assertEqual(agy["status"], "exhausted")
+            self.assertEqual(report["recommended"]["providerInstanceId"], "claudeAgent")
+
+
 class TestOpusRoutingPolicy(unittest.TestCase):
     def test_case_a_prefers_earlier_weekly_reset_and_reports_remaining_percent(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -176,6 +397,7 @@ class TestOpusRoutingPolicy(unittest.TestCase):
             self.assertEqual(probe_calls, [])
             self.assertEqual(report["recommended"]["providerInstanceId"], "claudeTeam")
             self.assertEqual(report["recommended"]["model"], "claude-opus-5-5")
+            self.assertEqual(report["recommended"]["effortOptionId"], "effort")
             self.assertFalse(report["recommended"]["lowHeadroom"])
 
             by_id = {p["providerInstanceId"]: p for p in report["providers"]}

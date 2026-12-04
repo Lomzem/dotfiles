@@ -1,4 +1,4 @@
-"""Claude CLI stream-json control-protocol usage probe."""
+"""Live usage probes: Claude stream-json control protocol and the Antigravity CLI."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import tempfile
 import time
 from typing import Any
 
-from .models import ProviderError, ProviderSpec
+from .models import ANTIGRAVITY_DRIVER, ProviderError, ProviderSpec
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 15.0
 
@@ -178,3 +178,44 @@ def probe_claude_usage(
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=2.0)
+
+
+def probe_antigravity_usage(
+    spec: ProviderSpec,
+    timeout_seconds: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
+) -> tuple[dict[str, Any] | None, ProviderError | None]:
+    """Run the T3-managed `antigravity usage --json` command."""
+    if not spec.binary_path:
+        return None, ProviderError("binary_not_found", "Antigravity CLI not found under ~/.t3/tools/antigravity-acp.")
+    try:
+        proc = subprocess.run(
+            [spec.binary_path, "usage", "--json"],
+            capture_output=True,
+            timeout=timeout_seconds,
+            cwd=tempfile.gettempdir(),
+        )
+    except FileNotFoundError:
+        return None, ProviderError("binary_not_found", f"Antigravity binary not found: {spec.binary_path}")
+    except subprocess.TimeoutExpired:
+        return None, ProviderError("probe_timeout", f"Antigravity usage probe timed out after {timeout_seconds:g}s.")
+    except OSError as exc:
+        return None, ProviderError("probe_spawn_failed", f"Failed to launch {spec.binary_path}: {exc}")
+    if proc.returncode != 0:
+        detail = " ".join(proc.stderr.decode("utf-8", errors="replace").split())[:200]
+        return None, ProviderError("probe_failed", f"Antigravity usage probe exited {proc.returncode}: {detail}")
+    try:
+        payload = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return None, ProviderError("invalid_probe_response", "Antigravity usage probe did not print JSON.")
+    if not isinstance(payload, dict):
+        return None, ProviderError("invalid_probe_response", "Antigravity usage probe returned a non-object payload.")
+    return payload, None
+
+
+def probe_usage(
+    spec: ProviderSpec,
+    timeout_seconds: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
+) -> tuple[dict[str, Any] | None, ProviderError | None]:
+    if spec.driver == ANTIGRAVITY_DRIVER:
+        return probe_antigravity_usage(spec, timeout_seconds)
+    return probe_claude_usage(spec, timeout_seconds)
