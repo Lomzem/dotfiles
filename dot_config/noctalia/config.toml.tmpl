@@ -16,17 +16,17 @@ custom_palette = "Rice"
 
 [shell]
 corner_radius_scale = 1.0
-settings_window_translucent = true
+settings_window_translucent = false
 
     [shell.panel]
-    # rice.toml selects glass/soft/solid from measured text contrast.
-    transparency_mode = "glass"
+    # rice.toml keeps panels solid while opaque_windows is enabled.
+    transparency_mode = "solid"
 
 [bar.default]
 # Floating bar: inset from the screen edge with rounded ends and a soft shadow.
 radius = 12
 margin_edge = 10
-compositor_blur = true
+compositor_blur = false
 shadow = true
 
 [lockscreen]

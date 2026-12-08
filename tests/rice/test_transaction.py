@@ -44,6 +44,42 @@ class Transactions(unittest.TestCase):
         self.assertEqual(self.current()["palette"], {"name": "Night", "revision": 1})
         self.assertIn(f"noctalia msg wallpaper-set {self.night}", desk.calls("noctalia"))
 
+    def test_opaque_windows_survive_palette_switch_reapply_and_restore(self) -> None:
+        desk = self.desktop
+        settings = desk.config / "rice/settings.json"
+        settings.write_text('{"opaque_windows": true}\n')
+        vesktop = desk.config / "vesktop/settings/settings.json"
+        vesktop.parent.mkdir(parents=True)
+        vesktop.write_text('{"transparent": true, "enabledThemes": ["personal.css"], "plugins": {"keep": true}}')
+        theme_path = desk.home / ".t3/userdata/themes/rice.json"
+        before_colors = json.loads(theme_path.read_text())["colors"]
+        profile = next((desk.config / "rice/profiles").glob("*.json"))
+        original_profile = profile.read_bytes()
+
+        for command in (("reapply",), ("select", self.dusk), ("restore",)):
+            desk.rice(*command)
+            with self.subTest(command=command):
+                self.assertIn("background_opacity 1.00", (desk.config / "kitty/rice-theme.conf").read_text())
+                fuzzel = configparser.ConfigParser()
+                fuzzel.read(desk.config / "fuzzel/rice.ini")
+                self.assertEqual(fuzzel["colors"]["background"][-2:], "ff")
+                shell = tomllib.loads((desk.config / "noctalia/rice.toml").read_text())
+                self.assertEqual(shell["shell"]["panel"]["transparency_mode"], "solid")
+                self.assertFalse(shell["shell"]["settings_window_translucent"])
+                for section in (shell["bar"]["default"], shell["notification"], shell["osd"]):
+                    self.assertEqual(section["background_opacity"], 1)
+                app = json.loads(vesktop.read_text())
+                self.assertFalse(app["transparent"])
+                self.assertEqual(app["enabledThemes"], ["personal.css", "rice.theme.css"])
+                self.assertEqual(app["plugins"], {"keep": True})
+                css = (desk.config / "vesktop/themes/rice.theme.css").read_text()
+                self.assertRegex(css, r"--rice-discord-background: rgba\([^;]+, 1\.00\);")
+                theme = json.loads((desk.home / ".t3/userdata/themes/rice.json").read_text())
+                self.assertIn("--glass-opacity: 100% !important", theme["css"])
+                self.assertIn("--glass-blur: 0px !important", theme["css"])
+        self.assertEqual(json.loads(theme_path.read_text())["colors"], before_colors)
+        self.assertEqual(profile.read_bytes(), original_profile)
+
     def test_failed_apply_rolls_back_every_write(self) -> None:
         desk = self.desktop
         before, status = self.files(), self.current()

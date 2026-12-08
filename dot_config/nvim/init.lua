@@ -33,7 +33,7 @@ vim.opt.breakindentopt = "shift:2"
 vim.opt.conceallevel = 0
 vim.opt.guicursor = ""
 
-local transparent = true
+local transparent = false
 vim.g.rice_transparent = transparent
 
 vim.keymap.set("n", "y=", function()

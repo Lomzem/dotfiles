@@ -32,7 +32,9 @@ preview before applying a palette edited outside the CLI.
 
 Named files use `colors` and `opacity` with `panels` and `terminal` keys.
 Missing opacity values inherit the approved profile's settings or Rice's
-82% defaults. You can track a named palette with
+82% defaults. The central `opaque_windows` setting overrides both values to 100%
+when applying a palette. This checkout enables it in `settings.json`; palette
+files and approved revisions keep their original colors and opacity choices. You can track a named palette with
 `chezmoi add ~/.config/rice/palettes/NAME.json`. `rice reapply` reloads
 the active named file and keeps the previous setup available for `rice restore`.
 The Noctalia gallery and wallpaper hook use the approved profiles below.
@@ -61,8 +63,8 @@ The report checks controlled text and UI colors against WCAG AA contrast
 thresholds: 4.5:1 for ordinary text and 3:1 for meaningful UI indicators. It uses
 full-resolution wallpaper bounds for transparent surfaces and preserves semantic
 red, yellow, and green. Approval and application refuse failing controlled pairs.
-Noctalia's floating panels use the most transparent native preset that passes
-those checks. This measures theme colors; it does not certify arbitrary web
+With `opaque_windows` enabled, Noctalia's floating panels are solid. Otherwise,
+they use the most transparent native preset that passes those checks. This measures theme colors; it does not certify arbitrary web
 content, PDF illustrations, application icons, or compositor-faded windows.
 
 ## Change fonts everywhere
@@ -116,28 +118,29 @@ restarts working applications.
   system font. rice never edits the live browser Preferences file.
 - T3 publishes the generated **Rice** environment theme. Select it once in
   Settings → Appearance. Rice maps the interface colors and adds the wallpaper
-  behind the conversation, tinted at the panel opacity. T3's Zsh terminals
+  behind the conversation, tinted at the panel opacity. Opaque panels also force
+  T3 glass surfaces to 100% opacity and disable their blur through the generated
+  theme CSS. This preserves the app's shared client preferences. T3's Zsh terminals
   load the Rice ANSI colors at startup and refresh them on the next prompt
   after a palette change. Rice keeps all four T3 font sizes while updating the
   families. Already-open clients may need reopening for font changes.
 - Vesktop's enabled theme list gains `rice.theme.css`; other enabled themes and
   settings are retained. Vencord reloads generated CSS live, including interface
   and code font families, while preserving Discord's text sizes. Native window
-  transparency is enabled for the next full Vesktop relaunch; rice leaves the
-  running app open. One background uses the central panel alpha, with transparent
-  structural layers and solid controls, menus and dialogs. Niri blurs the
-  wallpaper behind it without fading text or icons.
+  transparency follows the effective panel alpha on the next full Vesktop
+  relaunch; rice leaves the running app open. With `opaque_windows` enabled, the
+  generated body background is solid immediately and native transparency is
+  disabled for the next launch. Structural layers remain clear above that solid
+  background; controls, menus and dialogs are solid.
   If an older theme overrides the colors, check Vencord's QuickCSS and other
   enabled themes. On this machine the old generated Catppuccin QuickCSS was
   disabled through **Settings → Vencord → Enable Custom CSS**; its file is retained.
 - Qt6ct is declared in decman. `QT_QPA_PLATFORMTHEME=qt6ct` reaches applications
   started from Niri after the next login. Qt5 is not installed on this machine.
-- Prefer native background alpha so text/icons stay opaque. Kitty uses its own
-  `background_opacity` (currently 82%); Neovim/Yazi inherit that terminal surface.
-  Fuzzel and Noctalia use their native surface alpha. Niri has no blanket window
-  fade. Only Helium and T3 Code use a 90% whole-window fallback on Linux, where
-  their current main windows lack native background-only transparency.
-  **Mod+Shift+O** toggles that fallback; fullscreen content remains opaque.
+- This checkout uses opaque app backgrounds. Kitty, terminal Neovim/Yazi,
+  Fuzzel and Noctalia use 100% surface opacity. Noctalia panels and settings
+  windows are solid. Niri has no window opacity or background blur rules.
+  **Mod+Shift+O** remains available as the existing per-window opacity toggle.
 - Noctalia's lock screen blurs its own wallpaper; it never shows the unlocked
   session through the lock surface.
 
@@ -168,19 +171,16 @@ restores the previous setup. Recovery snapshots are private files under
 
 ## Glass and website styles
 
-Niri blurs window backgrounds and visible popups against the wallpaper. Noctalia
-requests its own native blur regions as panels draw; forcing compositor blur on
-its surfaces causes wallpaper flashes during transitions and blurs the desktop
-through its invisible fullscreen click shield. Only Fuzzel needs the explicit
-launcher layer blur rule. Hollow focus rings keep Chromium/Electron windows from
-revealing a solid ring fill instead of the wallpaper. Background-only alpha is preferred: Kitty controls its
-own 82% background opacity and keeps text fully opaque. Fuzzel and Noctalia also
-control their own surface alpha. The only whole-window opacity rules are explicit
-90% fallbacks for Helium and T3 Code; other apps are not faded by the compositor.
-Fullscreen windows retain normal opacity. **Mod+Shift+O** toggles
-the compositor opacity rule for the focused window, so photographs, video or a
-low-contrast application can be made opaque immediately. This does not change
-Kitty's native alpha. Existing keybindings are preserved.
+The central `"opaque_windows": true` JSON setting keeps managed app backgrounds
+solid across palette changes, previews, reapplication and restoration of a prior
+Rice setup. Set `"opaque_windows": false` in `~/.config/rice/settings.json` to
+use each palette's original opacity choices again, then run `rice reapply`.
+Restoring the original desktop snapshot still restores its exact saved files.
+
+The tracked Niri config removes compositor fades and forced app, popup and
+launcher blur. Noctalia's base settings disable translucent settings windows and
+bar blur. The lock screen still blurs its own wallpaper. Keybindings and workspace
+assignments are unchanged. Native Neovim transparency is disabled.
 
 `rice reapply` also generates four Stylus UserCSS files under
 `~/.local/share/rice/userstyles`: `github.user.css`, `google.user.css`,

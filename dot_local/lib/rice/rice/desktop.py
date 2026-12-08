@@ -289,6 +289,8 @@ def _substitute(text: str, values: dict[str, dict[str, str]], source: str) -> st
 
 
 def _panel_mode(setup: dict) -> str:
+    if setup["alpha"]["panel"] == 1.0:
+        return "solid"
     colors = setup["colors"]
     bound = store.backdrop_bound(Path(setup["wallpaper"]))
     roles = (
@@ -323,7 +325,10 @@ def _placeholders(paths: Paths, setup: dict, fonts: dict[str, str]) -> dict[str,
     return {
         "path": {"config": str(paths.config), "home": str(paths.home)},
         "font": dict(fonts),
-        "shell": {"mode": _panel_mode(setup)},
+        "shell": {
+            "mode": _panel_mode(setup),
+            "settings_translucent": str(alpha["panel"] < 1.0).lower(),
+        },
         "alpha": {k: f"{v:.2f}" for k, v in alpha.items()},
         "alpha_hex": {k: f"{round(v * 255):02x}" for k, v in alpha.items()},
         "alpha_pct": {k: str(round(v * 100)) for k, v in alpha.items()},
@@ -570,7 +575,11 @@ def _t3_theme(setup: dict) -> bytes:
         "accent": roles["accent"],
         "colors": roles,
         "css": (
-            '[data-workspace-area="conversation"] { background: '
+            (
+                ":root { --glass-opacity: 100% !important; --glass-blur: 0px !important; }\n"
+                if setup["alpha"]["panel"] == 1.0 else ""
+            )
+            + '[data-workspace-area="conversation"] { background: '
             f"linear-gradient({veil}, {veil}), var(--theme-background-image, none) center / cover no-repeat !important; }}"
         ),
     }
@@ -643,9 +652,8 @@ def plan(paths: Paths, setup: dict) -> Plan:
             raise RiceError("Vesktop enabledThemes must be a list of theme filenames")
         if "rice.theme.css" not in enabled:
             data["enabledThemes"] = [*enabled, "rice.theme.css"]
-        # Vencord's native transparent window keeps glyphs opaque. Vesktop reads
-        # this flag when creating its main window; CSS can reload immediately.
-        data["transparent"] = True
+        # Vesktop reads this at window creation; the CSS background reloads live.
+        data["transparent"] = setup["alpha"]["panel"] < 1.0
         if data != original:
             result.outputs.append(Output(vesktop, (json.dumps(data, indent=2) + "\n").encode()))
     result.settings = font_settings(paths, fonts)
@@ -851,6 +859,8 @@ def apply(
     paths: Paths, setup: dict, state: dict, *, preserve_previous: bool = False
 ) -> list[str]:
     """Apply one setup transactionally; repeated previews retain their original undo."""
+    if store.settings(paths)["opaque_windows"]:
+        setup = {**setup, "alpha": {"panel": 1.0, "terminal": 1.0}}
     contrast.validate_palette(setup["colors"], setup["alpha"], set())
     rows = contrast.evaluate(setup["colors"], setup["alpha"], store.backdrop_bound(Path(setup["wallpaper"])))
     failed = contrast.failures(rows)
@@ -885,5 +895,5 @@ def apply(
         "Kitty, Noctalia and Niri: reloaded",
         "Neovim: generated colors reload in sessions using rice",
         "Fuzzel, Zathura, Yazi, GTK and Qt: next launch; T3 font preferences: reopen app",
-        "Helium: generated theme and font bridge load on next launch; Vesktop: Rice theme enabled, native glass on relaunch",
+        "Helium: generated theme and font bridge load on next launch; Vesktop: Rice theme enabled, native window mode on relaunch",
     ]

@@ -1,4 +1,5 @@
 {
+  "opaque_windows": true,
   "fonts": {
     "interface": "Geist",
     "monospace": "GeistMono Nerd Font"

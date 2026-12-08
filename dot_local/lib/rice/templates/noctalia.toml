@@ -3,6 +3,7 @@
 
 [shell]
 font_family = "@@font.interface@@"
+settings_window_translucent = @@shell.settings_translucent@@
 
 [bar.default]
 font_family = "@@font.interface@@"

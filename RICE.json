@@ -499,5 +499,29 @@
     ],
     "remaining": [],
     "principles": "Laziness Protocol limited changes to model selection text and task notes. Prove It Works required direct installed-file and symlink checks. Sequence Verifiable Units kept source edits, scoped apply, and verification in separate checked steps."
+  },
+  "opaque_app_backgrounds": {
+    "date": "2026-12-08",
+    "status": "applied and verified",
+    "decision": "User requested fully opaque app backgrounds. Enable central opaque_windows in Rice settings; it overrides rendered panel/terminal alpha across palette switches without editing palette colors or immutable approved revisions. This supersedes earlier transparency preferences.",
+    "changes": [
+      "Rice applies alpha=1 before validation/rendering, selects solid Noctalia panels and settings windows, disables Vesktop native transparency for its next full launch, and emits solid Kitty, Fuzzel, Noctalia, Vesktop and T3 backgrounds.",
+      "Generated T3 theme CSS fixes --glass-opacity to 100% and --glass-blur to 0px. Installed frontend schema accepts glassOpacity 40..100; the native frontend maps 100 to the same CSS values. Shared T3 client preferences retain their existing glassOpacity setting.",
+      "Remove Niri compositor fades and forced window, popup and launcher blur. Disable Noctalia bar blur and Neovim native transparency. Preserve geometry, hollow focus ring, keybindings and workspace assignments. Lock screen wallpaper blur and intentional website overlay opacity remain unchanged.",
+      "Original desktop snapshot restoration keeps its exact recovery behavior; restoring an earlier Rice setup honors the central opaque override."
+    ],
+    "verification": [
+      "Scoped chezmoi diff was empty before edits. Reviewed and applied only the affected Rice settings/library/templates, Niri, Noctalia, Neovim and guide paths. rice reapply completed without regenerating or approving colors; final scoped chezmoi diff is empty.",
+      "Public CLI regression failed before implementation because Kitty stayed at 82% after reapply, select and restore. It now proves opaque Kitty/Fuzzel/Noctalia/Vesktop/T3 output across those commands, preserves other Vesktop themes/plugins and approved profile bytes, and restores original palette colors. All 27 Rice tests pass.",
+      "Source and installed Niri configurations validate. git diff --check passes. The parent verified all required Clausewise checks: 101 Bun tests, TypeScript and systemd-analyze user service validation passed.",
+      "Live generated outputs contain Kitty background_opacity=1.00, Fuzzel alpha ff, Noctalia bar/notification/osd alpha=1.00, solid panels, settings_window_translucent=false, Vesktop solid body CSS and transparent=false, and T3 full-alpha conversation tint plus glass CSS overrides.",
+      "Active Uchiha named palette file is byte-identical. Every active color and the wallpaper path match the pre-apply values. Colors SHA256 under sorted JSON remains 5f2a01fab5b6473c1f2bc2a3f3e39f06d2bd8f380b537e8d88fcb4382c0c5417. Existing live T3 font families and sizes were preserved after Rice reapplication.",
+      "Settled composited DP-2 captures of Kitty, Helium, Vesktop, T3 and the Noctalia calendar show solid backgrounds. Initial captures caught workspace animations; final captures waited 600ms after focus/panel changes. Original T3 window focus restored; calendar closed. Private captures remain under /tmp/opaque-apps outside Git."
+    ],
+    "principles": "Laziness Protocol: one central opaque override instead of editing every palette. Boundary Discipline: validate the boolean at the settings boundary. Test Behavior, Not Implementation: public CLI output and preservation regression. Separate Before Serializing Shared State: T3 glass uses the generated theme CSS rather than its shared client preference. Prove It Works: check live generated settings and settled compositor output.",
+    "remaining": [
+      "Vesktop native transparent=false takes effect on its next full launch. Its live CSS background is already solid; no working apps were restarted.",
+      "Existing Neovim sessions keep their loaded transparency flag until config reload, but their Kitty background is now opaque. New sessions use transparent=false."
+    ]
   }
 }

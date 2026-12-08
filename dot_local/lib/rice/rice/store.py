@@ -27,6 +27,7 @@ from . import contrast
 SCHEMA = 1
 LIB = Path(__file__).resolve().parent.parent
 DEFAULT_SETTINGS = {
+    "opaque_windows": False,
     "fonts": {"interface": "Geist", "monospace": "GeistMono Nerd Font"},
     "scheme": "m3-content",
     "wallpaper_dirs": ["~/.local/share/wallpapers"],
@@ -136,6 +137,8 @@ def settings(paths: Paths) -> dict:
                 merged[key].update(value)
             else:
                 merged[key] = value
+    if not isinstance(merged["opaque_windows"], bool):
+        raise RiceError("opaque_windows must be true or false")
     return merged
 
 
