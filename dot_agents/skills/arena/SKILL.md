@@ -18,7 +18,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 2. Derive the rubric: 3-6 concrete gradeable criteria for what success looks like on *this* task. The rubric is the picker's tool in Phase D. Candidates only see the task.
 3. Resolve candidate models from `orchestrator_capabilities` following `~/.agents/global-instructions.md`:
    - Default coding bakeoff (2-3 candidates): latest Gemini Neon (Antigravity, `high`) and latest Claude Opus (`effort: high`, running `t3-usage` first to pick `providerInstanceId`), plus a third seat if exploring distinct design directions.
-   - For design-only or read-only artifacts (or when the user approved Sol code for this task), add latest GPT Sol (`reasoningEffort: xhigh`, Codex).
+   - For design-only or read-only artifacts (or when the user approved Sol code for this task), add GPT-6.1 Sol (`reasoningEffort: xhigh`, Codex).
    - Keep at least two runners. If a user-named provider or model is unavailable, report it and stop rather than substituting unasked. For default seats when a provider is unavailable, say so and proceed with available providers or repeat one with distinct framing.
 4. Isolate each candidate per [Separate Before Serializing Shared State](~/.agents/principles/separate-before-serializing-shared-state.md):
    - **Git repositories:** Use `delegate_task` with `isolation: "worktree"`. Remember `isolation: "worktree"` starts from `HEAD` and excludes both unstaged and staged edits; commit required base state first, or write tracked base edits with `git diff --binary HEAD > /tmp/arena-<slug>/base.patch` and instruct each candidate to run `git apply --check /tmp/arena-<slug>/base.patch && git apply /tmp/arena-<slug>/base.patch` in its worktree before starting. T3 allocates each worktree path after spawn, so do not pre-assign a path in the brief.
@@ -36,7 +36,7 @@ After all Phase B candidates complete, prepare neutral, anonymized candidate pac
 
 Launch one read-only judge via `delegate_task` from a vendor different from the parent:
 
-- When parent is Antigravity or Claude: latest GPT Sol (`reasoningEffort: xhigh`, Codex).
+- When parent is Antigravity or Claude: GPT-6.1 Sol (`reasoningEffort: xhigh`, Codex).
 - When parent is Codex: latest Claude Opus (`effort: high` via `t3-usage`) or latest Gemini Neon (Antigravity, `high`).
 - If no other vendor is available, skip the judge and say so.
 

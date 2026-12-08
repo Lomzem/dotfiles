@@ -468,5 +468,36 @@
       "The configured T3 Codex app server lists reframe as an enabled user skill. Both configured Claude Code profiles and the installed Antigravity ACP server advertise /reframe."
     ],
     "remaining": []
+  },
+  "agent_sol_61": {
+    "date": "2026-12-08",
+    "status": "installed and verified",
+    "decisions": [
+      "Pin active GPT Sol model selections in global instructions and skills to GPT-6.1 Sol (gpt-6.1-sol), including rules that previously selected the latest Sol.",
+      "Keep existing reasoning efforts and model ownership. Codex config and the T3 favorite already select gpt-6.1-sol.",
+      "Preserve the no-prose upstream verification history that names the model used on 2026-12-04. Preserve T3 hiddenModels: its gpt-6.2-sol entry hides that model and must not be replaced with gpt-6.1-sol."
+    ],
+    "changed_files": [
+      "dot_agents/global-instructions.md",
+      "dot_agents/skills/arena/SKILL.md",
+      "dot_agents/skills/council/SKILL.md",
+      "dot_agents/skills/grill-me/SKILL.md",
+      "dot_agents/skills/interrogate/SKILL.md",
+      "dot_agents/skills/maintain-verification-skill/SKILL.md",
+      "dot_agents/skills/research/SKILL.md",
+      "dot_agents/skills/research/agents/openai.yaml",
+      "dot_agents/skills/sol-loop/SKILL.md",
+      "dot_agents/skills/swarm/SKILL.md",
+      "RICE.json"
+    ],
+    "verification": [
+      "Before edits, scoped chezmoi diff was empty for all affected installed files. No live edits needed preservation.",
+      "git diff --check passes.",
+      "All 10 affected installed files match chezmoi source byte for byte. Scoped chezmoi diff is empty after apply.",
+      "Codex, both Claude profiles, and Gemini resolve their global instructions to the updated shared file.",
+      "Scanned 62 source and 72 installed active instruction/metadata files: no unversioned GPT Sol, latest Sol, or GPT-6.2 Sol selection remains."
+    ],
+    "remaining": [],
+    "principles": "Laziness Protocol limited changes to model selection text and task notes. Prove It Works required direct installed-file and symlink checks. Sequence Verifiable Units kept source edits, scoped apply, and verification in separate checked steps."
   }
 }

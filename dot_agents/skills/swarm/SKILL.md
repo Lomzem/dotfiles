@@ -15,7 +15,7 @@ Track the four phases (Frame, Fan out, Aggregate, Report) before launching anyth
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape: partition into disjoint slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
 3. Resolve worker models from `orchestrator_capabilities` following `~/.agents/global-instructions.md`:
-   - Read-only research, scouting, auditing, or verification slices: latest GPT Sol at `reasoningEffort: xhigh` (use GPT Luna at `reasoningEffort: xhigh` only when the user asks for it or approves high-volume bulk sharding).
+   - Read-only research, scouting, auditing, or verification slices: GPT-6.1 Sol at `reasoningEffort: xhigh` (use GPT Luna at `reasoningEffort: xhigh` only when the user asks for it or approves high-volume bulk sharding).
    - Code-editing slices: latest Gemini Neon (Antigravity) or latest Claude Opus at `effort: high` (run `t3-usage` first to pick `providerInstanceId`).
    - For a model race, name each arm's provider and model up front. Never substitute an explicitly named unavailable provider.
 4. Isolate writes:

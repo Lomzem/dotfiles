@@ -1,5 +1,5 @@
 interface:
   display_name: "Research"
-  short_description: "Delegate research to GPT Sol (xhigh) and return unslopped cited findings."
+  short_description: "Delegate research to GPT-6.1 Sol (xhigh) and return unslopped cited findings."
 policy:
   allow_implicit_invocation: false

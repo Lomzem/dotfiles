@@ -1,12 +1,12 @@
 ---
 name: research
-description: Delegate research to GPT Sol (xhigh) to preserve parent context, then return unslopped cited findings.
+description: Delegate research to GPT-6.1 Sol (xhigh) to preserve parent context, then return unslopped cited findings.
 disable-model-invocation: true
 ---
 
 # Research
 
-Offload research to a fresh, read-only GPT Sol delegate at `reasoningEffort: xhigh` so the top-level agent saves its context window and usage, then run the final human-facing output through `unslop`.
+Offload research to a fresh, read-only GPT-6.1 Sol delegate at `reasoningEffort: xhigh` so the top-level agent saves its context window and usage, then run the final human-facing output through `unslop`.
 
 ## 1. Frame
 
@@ -16,11 +16,11 @@ Done when the question, scope, constraints, and a checkable completion criterion
 
 ## 2. Delegate
 
-Launch one fresh, read-only GPT Sol delegate at `reasoningEffort: xhigh`:
+Launch one fresh, read-only GPT-6.1 Sol delegate at `reasoningEffort: xhigh`:
 
-- **Another model, another effort, or cross-provider in T3 Code.** Resolve the latest GPT Sol model via `orchestrator_capabilities` once per thread, then call `delegate_task` with `role: "research"`, `mode: "async"`, `isolation: "shared"`, and `reasoningEffort: "xhigh"`. End the turn and let completion wake you. Keep the shared checkout unmodified while the delegate runs.
-- **Already running on GPT Sol at `reasoningEffort: xhigh` in Codex.** Spawn a fresh-context, read-only subagent with `spawn_agent` and wait for it so parent context stays clean.
-- **GPT Sol at `xhigh` or delegation unavailable.** Stop, report the missing prerequisite, and ask whether to run inline. Never substitute another model or silently spend parent context on inline legwork.
+- **Another model, another effort, or cross-provider in T3 Code.** Resolve the GPT-6.1 Sol model via `orchestrator_capabilities` once per thread, then call `delegate_task` with `role: "research"`, `mode: "async"`, `isolation: "shared"`, and `reasoningEffort: "xhigh"`. End the turn and let completion wake you. Keep the shared checkout unmodified while the delegate runs.
+- **Already running on GPT-6.1 Sol at `reasoningEffort: xhigh` in Codex.** Spawn a fresh-context, read-only subagent with `spawn_agent` and wait for it so parent context stays clean.
+- **GPT-6.1 Sol at `xhigh` or delegation unavailable.** Stop, report the missing prerequisite, and ask whether to run inline. Never substitute another model or silently spend parent context on inline legwork.
 
 Give the delegate a standalone closed brief covering:
 
