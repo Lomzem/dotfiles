@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"],
+    "typeRoots": ["/home/lomzem/proj/clausewise/node_modules/@types"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "clausewise:layout": ["/home/lomzem/proj/clausewise/src/lib/layout/index.ts"],
+      "clausewise:measure": ["/home/lomzem/proj/clausewise/src/lib/reader/measure.ts"]
+    }
+  },
+  "include": ["*.ts", "../../dot_local/lib/t3code_clausewise/*.ts"]
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Rebuild the T3 Code + Clausewise frontend when T3 Code or Clausewise changed.
+# See ~/.local/lib/t3code_clausewise/sync.ts --help.
+exec bun "$HOME/.local/lib/t3code_clausewise/sync.ts" "$@"

@@ -1,0 +1,12 @@
+[Unit]
+Description=T3 Code Nightly desktop
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExecStartPre=-%h/.local/bin/t3code-clausewise-sync
+ExecStart=/usr/bin/t3code-nightly
+WorkingDirectory=%h
+KillMode=control-group
+TimeoutStopSec=15

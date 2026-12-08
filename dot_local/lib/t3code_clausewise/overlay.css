@@ -1,0 +1,186 @@
+/*
+ * Clausewise rows inside T3 Code assistant messages.
+ * Tokens are the guide and cue colors of clausewise/src/routes/layout.css,
+ * prefixed --cw- so T3 Code's own theme variables stay untouched. T3 Code
+ * signals dark appearance with html.dark, not only prefers-color-scheme.
+ */
+
+:root {
+  --cw-indent: 1.25em;
+  --cw-guide: oklch(0.895 0.008 85);
+  --cw-cue-connector: oklch(0.48 0.165 300);
+  --cw-cue-negation: oklch(0.5 0.18 5);
+  --cw-cue-name: oklch(0.49 0.145 252);
+  --cw-cue-number: oklch(0.5 0.11 62);
+  --cw-cue-quote: oklch(0.49 0.115 148);
+  --cw-cue-aside: oklch(0.5 0.008 85);
+  --cw-cue-punctuation: oklch(0.5 0.008 85);
+  --cw-toggle-bg: oklch(0.988 0.003 85 / 85%);
+  --cw-toggle-fg: oklch(0.49 0.008 85);
+  --cw-toggle-border: oklch(0.885 0.008 85);
+}
+
+html.dark {
+  --cw-guide: oklch(0.295 0 0);
+  --cw-cue-connector: oklch(0.74 0.155 303);
+  --cw-cue-negation: oklch(0.72 0.165 355);
+  --cw-cue-name: oklch(0.76 0.125 250);
+  --cw-cue-number: oklch(0.81 0.125 78);
+  --cw-cue-quote: oklch(0.77 0.125 150);
+  --cw-cue-aside: oklch(0.64 0 0);
+  --cw-cue-punctuation: oklch(0.69 0 0);
+  --cw-toggle-bg: oklch(0.23 0 0 / 85%);
+  --cw-toggle-fg: oklch(0.7 0 0);
+  --cw-toggle-border: oklch(0.92 0 0 / 12%);
+}
+
+/* A source with a mirror is hidden; turning formatting off removes mirrors. */
+html:not(.cw-disabled) [data-cw-source='1'] {
+  display: none !important;
+}
+html.cw-disabled [data-cw-mirror='1'] {
+  display: none !important;
+}
+
+/* T3 Code zeroes the outer margins of the first and last Markdown blocks; a
+   hidden source and its mirror take those positions instead. */
+.chat-markdown > [data-cw-source='1']:first-child + .cw-mirror > :first-child {
+  margin-top: 0;
+}
+.chat-markdown > .cw-mirror:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+/* Same probe as the Clausewise reader: sample width and one indent step. */
+.cw-probe {
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.cw-probe-sample {
+  display: inline-block;
+  white-space: nowrap;
+}
+.cw-probe-indent {
+  display: inline-block;
+  inline-size: var(--cw-indent);
+}
+
+.cw-line {
+  position: relative;
+  display: block;
+  padding-inline-start: calc((var(--cw-depth) + 1) * var(--cw-indent));
+  text-indent: calc(-1 * var(--cw-indent));
+}
+/* Chips and code are inline blocks; they must not inherit the hanging indent. */
+.cw-line * {
+  text-indent: 0;
+}
+.cw-line[data-depth='0'] {
+  --cw-depth: 0;
+}
+.cw-line[data-depth='1'] {
+  --cw-depth: 1;
+  background-image: linear-gradient(var(--cw-guide), var(--cw-guide));
+  background-size: 1px 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+}
+.cw-line[data-depth='2'] {
+  --cw-depth: 2;
+  background-image:
+    linear-gradient(var(--cw-guide), var(--cw-guide)),
+    linear-gradient(var(--cw-guide), var(--cw-guide));
+  background-size: 1px 100%;
+  background-position:
+    0 0,
+    var(--cw-indent) 0;
+  background-repeat: no-repeat;
+}
+.cw-line[data-depth='3'] {
+  --cw-depth: 3;
+  background-image:
+    linear-gradient(var(--cw-guide), var(--cw-guide)),
+    linear-gradient(var(--cw-guide), var(--cw-guide)),
+    linear-gradient(var(--cw-guide), var(--cw-guide));
+  background-size: 1px 100%;
+  background-position:
+    0 0,
+    var(--cw-indent) 0,
+    calc(2 * var(--cw-indent)) 0;
+  background-repeat: no-repeat;
+}
+
+/* Cue spans only wrap prose; code and chips are proxies without cue spans. */
+.cw-line [data-cue='connector'] {
+  color: var(--cw-cue-connector);
+}
+.cw-line [data-cue='negation'] {
+  color: var(--cw-cue-negation);
+  font-weight: 500;
+}
+.cw-line [data-cue='name'] {
+  color: var(--cw-cue-name);
+}
+.cw-line [data-cue='acronym'] {
+  color: var(--cw-cue-name);
+  font-weight: 600;
+}
+.cw-line [data-cue='number'] {
+  color: var(--cw-cue-number);
+}
+.cw-line [data-cue='quote'] {
+  color: var(--cw-cue-quote);
+}
+.cw-line [data-cue='aside'] {
+  color: var(--cw-cue-aside);
+  font-style: italic;
+}
+.cw-line [data-cue='punctuation'] {
+  color: var(--cw-cue-punctuation);
+}
+
+/* Small pill at the top right of the chat column; overlay.ts sets the offsets. */
+.cw-toggle {
+  position: fixed;
+  inset-block-start: var(--cw-toggle-top, 56px);
+  inset-inline-end: var(--cw-toggle-right, 18px);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 24px;
+  min-inline-size: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--cw-toggle-border);
+  border-radius: 999px;
+  background: var(--cw-toggle-bg);
+  color: var(--cw-toggle-fg);
+  font: 600 10px/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  opacity: 0.5;
+  cursor: pointer;
+  user-select: none;
+  backdrop-filter: blur(6px);
+  transition: opacity 120ms ease;
+}
+.cw-toggle[hidden] {
+  display: none;
+}
+.cw-toggle:hover,
+.cw-toggle:focus-visible {
+  opacity: 1;
+}
+.cw-toggle[aria-pressed='true'] {
+  color: var(--cw-cue-connector);
+}
+.cw-toggle[aria-pressed='false'] {
+  text-decoration: line-through;
+}
+@media print {
+  .cw-toggle {
+    display: none;
+  }
+}
