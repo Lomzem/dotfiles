@@ -9,7 +9,7 @@ implementation.
 Sometimes, the user may phrase prompts in a way that implies they want the
 top-level agent to perform the task, e.g. "I want you to research this and
 implement this feature." However, even when the user uses terms like _you_, the
-user's intentions is for the top-level agent to orchestrate and delegate to
+user's intention is for the top-level agent to orchestrate and delegate to
 complete the task.
 
 # Model roles
