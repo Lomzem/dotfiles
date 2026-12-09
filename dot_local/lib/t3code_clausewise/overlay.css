@@ -7,7 +7,9 @@
 
 :root {
   --cw-indent: 1.25em;
+  --cw-gutter-gap: 0.6em;
   --cw-guide: oklch(0.895 0.008 85);
+  --cw-line-number: oklch(0.515 0.008 85);
   --cw-cue-connector: oklch(0.48 0.165 300);
   --cw-cue-negation: oklch(0.5 0.18 5);
   --cw-cue-name: oklch(0.49 0.145 252);
@@ -22,6 +24,7 @@
 
 html.dark {
   --cw-guide: oklch(0.295 0 0);
+  --cw-line-number: oklch(0.6 0 0);
   --cw-cue-connector: oklch(0.74 0.155 303);
   --cw-cue-negation: oklch(0.72 0.165 355);
   --cw-cue-name: oklch(0.76 0.125 250);
@@ -49,6 +52,24 @@ html.cw-disabled [data-cw-mirror='1'] {
 }
 .chat-markdown > .cw-mirror:last-child > :last-child {
   margin-bottom: 0;
+}
+
+/* Line-number gutter reserved on formatted assistant messages. */
+.chat-markdown[data-cw-digits='2'] {
+  --cw-digits: 2;
+}
+.chat-markdown[data-cw-digits='3'] {
+  --cw-digits: 3;
+}
+.chat-markdown[data-cw-digits='4'] {
+  --cw-digits: 4;
+}
+.chat-markdown[data-cw-digits='5'] {
+  --cw-digits: 5;
+}
+html:not(.cw-disabled) .chat-markdown[data-cw-digits] {
+  --cw-gutter: calc(var(--cw-digits, 2) * 0.5em + var(--cw-gutter-gap));
+  padding-inline-start: var(--cw-gutter);
 }
 
 /* Same probe as the Clausewise reader: sample width and one indent step. */
@@ -111,6 +132,38 @@ html.cw-disabled [data-cw-mirror='1'] {
     var(--cw-indent) 0,
     calc(2 * var(--cw-indent)) 0;
   background-repeat: no-repeat;
+}
+
+/* Pseudo-element numerals stay out of selection, copy, find and speech.
+   --cw-gutter-x and --cw-num-size anchor numerals to the root .chat-markdown
+   gutter even inside blocks with their own dir or font-size. */
+html:not(.cw-disabled) .cw-line[data-line]::before {
+  content: attr(data-line);
+  content: attr(data-line) / '';
+  position: absolute;
+  inset-block-start: 0;
+  left: calc(-1 * var(--cw-gutter-x, 0px));
+  right: auto;
+  inline-size: calc(var(--cw-digits, 2) * 0.625em);
+  color: var(--cw-line-number);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--cw-num-size, 0.8em);
+  font-weight: 400;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 2;
+  line-height: 1lh;
+  direction: ltr;
+  text-align: right;
+  text-indent: 0;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+html:not(.cw-disabled) .cw-mirror[data-cw-rtl='1'] .cw-line[data-line]::before {
+  left: auto;
+  right: calc(-1 * var(--cw-gutter-x, 0px));
+  text-align: left;
 }
 
 /* Cue spans only wrap prose; code and chips are proxies without cue spans. */

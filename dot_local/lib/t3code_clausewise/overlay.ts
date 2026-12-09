@@ -17,6 +17,11 @@ const STORAGE_KEY = 't3code:clausewise:enabled';
 const ROOT_SELECTOR = '[data-message-role="assistant"] .chat-markdown';
 const SOURCE_ATTR = 'data-cw-source';
 const MIRROR_ATTR = 'data-cw-mirror';
+const DIGITS_ATTR = 'data-cw-digits';
+const RTL_ATTR = 'data-cw-rtl';
+const LINE_ATTR = 'data-line';
+const GUTTER_X_VAR = '--cw-gutter-x';
+const NUM_SIZE_VAR = '--cw-num-size';
 const DISABLED_CLASS = 'cw-disabled';
 // Attributes a hidden source carries while its mirror is shown.
 const HIDDEN_ATTRS = { 'aria-hidden': 'true', 'data-thread-find-ignore': 'true' } as const;
@@ -70,6 +75,7 @@ const BLOCK_TAGS = new Set([
 const RESIZE_DEBOUNCE_MS = 120;
 
 type Slot = { readonly el: HTMLElement; readonly inline: InlineText };
+type SlotMeasure = { readonly width: number; readonly gutterX: number };
 type Metrics = { readonly samplePx: number; readonly indentPx: number };
 type RootState = { width: number; font: string; metrics: Metrics | null };
 type Pending = {
@@ -82,7 +88,12 @@ type Job = {
   readonly state: RootState;
   readonly pending: Pending[];
   readonly probe: HTMLElement | null;
-  measured?: { readonly metrics: Metrics; readonly columns: number[][] };
+  measured?: {
+    readonly rtl: boolean;
+    readonly numSize: number;
+    readonly metrics: Metrics;
+    readonly slots: SlotMeasure[][];
+  };
 };
 
 class Unmeasurable extends Error {}
@@ -93,6 +104,11 @@ const mirrors = new WeakMap<Element, HTMLElement>();
 const sources = new WeakMap<Element, Element>();
 const roots = new Map<HTMLElement, RootState>();
 const dirty = new WeakSet<Element>();
+// Blocks shrinking on a digit-change settling pass: if non-monotonic wrapping
+// ever gave 100 rows at 2-digit width and 99 rows at 3-digit width, 3 digits
+// is the only stable fixed point.
+const digitRelayouts = new WeakSet<HTMLElement>();
+const lastDigits = new WeakMap<HTMLElement, string>();
 // A block whose layout failed, with its markup then: it stays raw until it
 // changes or its root is laid out again. A block with no width yet, as under
 // a closed <details>, is not a failure: it formats once it is shown.
@@ -110,6 +126,8 @@ let enabled = readEnabled();
 
 const isAssistantRoot = (el: Element): el is HTMLElement => el.matches(ROOT_SELECTOR);
 const isStreaming = (root: Element): boolean => root.hasAttribute('data-streaming');
+const owns = (root: HTMLElement, el: Element): boolean => el.closest('.chat-markdown') === root;
+const digitsFor = (lines: number): string => String(Math.min(5, Math.max(2, String(lines).length)));
 
 const isTopBlock = (el: Element, root: Element): boolean => {
   if (el.matches('[data-markdown-alert-label]')) return false;
@@ -222,9 +240,20 @@ const readProbe = (probe: HTMLElement): Metrics => {
   return { samplePx, indentPx };
 };
 
-const columnPx = (el: HTMLElement): number => {
-  const style = getComputedStyle(el);
-  return el.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd);
+const edgeInset = (style: CSSStyleDeclaration, rtl: boolean): number =>
+  rtl
+    ? px(style.borderRightWidth) + px(style.paddingRight)
+    : px(style.borderLeftWidth) + px(style.paddingLeft);
+
+// Chromium 131+ hides closed <details> via ::details-content { content-visibility: hidden },
+// keeping non-zero clientWidth on descendants outside the first direct <summary>.
+const inClosedDetails = (el: Element): boolean => {
+  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+    if (cur.parentElement?.localName === 'details' && !cur.parentElement.hasAttribute('open')) {
+      if (cur !== cur.parentElement.querySelector(':scope > summary')) return true;
+    }
+  }
+  return false;
 };
 
 const hideSource = (block: Element): void => {
@@ -269,9 +298,21 @@ const mount = (block: HTMLElement): Pending | null => {
   return { block, mirror, slots };
 };
 
-const fill = (item: Pending, columns: readonly number[], metrics: Metrics): void => {
+const fill = (
+  item: Pending,
+  measured: readonly SlotMeasure[],
+  metrics: Metrics,
+  rtl: boolean,
+  numSize: number
+): void => {
+  if (rtl) item.mirror.setAttribute(RTL_ATTR, '1');
+  else item.mirror.removeAttribute(RTL_ATTR);
   item.slots.forEach((slot, index) => {
-    const options = fitOptions({ columnPx: columns[index]!, ...metrics });
+    const { width, gutterX } = measured[index]!;
+    const options = fitOptions({ columnPx: width, ...metrics });
+    slot.el.style.setProperty(GUTTER_X_VAR, `${gutterX}px`);
+    if (numSize > 0) slot.el.style.setProperty(NUM_SIZE_VAR, `${numSize}px`);
+    else slot.el.style.removeProperty(NUM_SIZE_VAR);
     slot.el.replaceChildren(
       ...formatInline(doc, slot.inline, {
         maxChars: options.maxChars,
@@ -282,8 +323,14 @@ const fill = (item: Pending, columns: readonly number[], metrics: Metrics): void
 };
 
 const unformatRoot = (root: HTMLElement): void => {
-  for (const block of root.querySelectorAll(`[${SOURCE_ATTR}]`)) unformat(block);
-  for (const mirror of root.querySelectorAll(`[${MIRROR_ATTR}]`)) mirror.remove();
+  for (const block of root.querySelectorAll(`[${SOURCE_ATTR}]`)) {
+    if (owns(root, block)) unformat(block);
+  }
+  for (const mirror of root.querySelectorAll(`[${MIRROR_ATTR}]`)) {
+    if (owns(root, mirror)) mirror.remove();
+  }
+  root.removeAttribute(DIGITS_ATTR);
+  digitRelayouts.delete(root);
 };
 
 const fontOf = (root: HTMLElement): string => {
@@ -331,6 +378,7 @@ const forget = (root: HTMLElement): void => {
   unformatRoot(root);
   roots.delete(root);
   resized.delete(root);
+  lastDigits.delete(root);
   resizeObserver.unobserve(root);
 };
 
@@ -374,6 +422,7 @@ const prepare = (root: HTMLElement, state: RootState, font: string): Job | null 
     markAllDirty(root);
   }
   for (const mirror of root.querySelectorAll<HTMLElement>(`[${MIRROR_ATTR}]`)) {
+    if (!owns(root, mirror)) continue;
     const source = sources.get(mirror);
     if (!source || !source.isConnected || source.nextElementSibling !== mirror) {
       mirror.remove();
@@ -390,15 +439,40 @@ const prepare = (root: HTMLElement, state: RootState, font: string): Job | null 
     dirty.delete(block);
   }
   if (pending.length === 0) return null;
+  if (!root.hasAttribute(DIGITS_ATTR)) root.setAttribute(DIGITS_ATTR, lastDigits.get(root) ?? '2');
   return { root, state, pending, probe: state.metrics ? null : appendProbe(root) };
 };
 
-/** Reads: probe and column widths, with no write in between. */
+/** Reads: probe, column widths and root-anchored gutter offsets, with no write in between. */
 const measure = (job: Job): void => {
   try {
     const metrics = job.state.metrics ?? readProbe(job.probe!);
-    const columns = job.pending.map((item) => item.slots.map((slot) => columnPx(slot.el)));
-    job.measured = { metrics, columns };
+    const rootStyle = getComputedStyle(job.root);
+    const rootRect = job.root.getBoundingClientRect();
+    const rtl = rootStyle.direction === 'rtl';
+    const scale =
+      job.root.offsetWidth > 0 && rootRect.width > 0 ? rootRect.width / job.root.offsetWidth : 1;
+    const rootBorder = rtl ? px(rootStyle.borderRightWidth) : px(rootStyle.borderLeftWidth);
+    const rootFontPx = px(rootStyle.fontSize);
+    const numSize = rootFontPx > 0 ? Math.round(rootFontPx * 0.8 * 100) / 100 : 0;
+    const slots = job.pending.map((item) =>
+      item.slots.map((slot) => {
+        if (
+          inClosedDetails(slot.el) ||
+          (typeof slot.el.checkVisibility === 'function' && !slot.el.checkVisibility())
+        ) {
+          return { width: 0, gutterX: 0 };
+        }
+        const style = getComputedStyle(slot.el);
+        const width = slot.el.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+        const rect = slot.el.getBoundingClientRect();
+        const delta = rtl ? rootRect.right - rect.right : rect.left - rootRect.left;
+        const rawGutterX = delta / scale + edgeInset(style, rtl) - rootBorder;
+        const gutterX = rawGutterX > 0.01 ? Math.round(rawGutterX * 100) / 100 : 0;
+        return { width, gutterX };
+      })
+    );
+    job.measured = { rtl, numSize, metrics, slots };
   } catch (error) {
     if (!(error instanceof Unmeasurable)) console.warn('[clausewise]', error);
   }
@@ -410,13 +484,13 @@ const write = (job: Job): void => {
     for (const item of job.pending) item.mirror.remove();
     return;
   }
-  const { metrics, columns } = job.measured;
+  const { rtl, numSize, metrics, slots } = job.measured;
   job.state.metrics = metrics;
   job.pending.forEach((item, index) => {
-    const widths = columns[index]!;
+    const measured = slots[index]!;
     try {
-      if (!widths.every((width) => width > 0)) throw new Unmeasurable();
-      fill(item, widths, metrics);
+      if (!measured.every(({ width }) => width > 0)) throw new Unmeasurable();
+      fill(item, measured, metrics, rtl, numSize);
     } catch (error) {
       item.mirror.remove();
       if (!(error instanceof Unmeasurable)) {
@@ -429,6 +503,30 @@ const write = (job: Job): void => {
     mirrors.set(item.block, item.mirror);
     sources.set(item.mirror, item.block);
   });
+};
+
+/** Numbers every formatted row owned by `root` 1..N; returns true when the gutter width changed. */
+const renumber = (root: HTMLElement, allowShrink: boolean): boolean => {
+  let count = 0;
+  for (const line of root.querySelectorAll<HTMLElement>('.cw-line')) {
+    if (!owns(root, line)) continue;
+    count += 1;
+    const value = String(count);
+    if (line.getAttribute(LINE_ATTR) !== value) line.setAttribute(LINE_ATTR, value);
+  }
+  const current = root.getAttribute(DIGITS_ATTR);
+  if (count === 0) {
+    if (current !== null) root.removeAttribute(DIGITS_ATTR);
+    return false;
+  }
+  const needed = digitsFor(count);
+  if (current === needed || (!allowShrink && current !== null && Number(needed) < Number(current))) {
+    lastDigits.set(root, current);
+    return false;
+  }
+  root.setAttribute(DIGITS_ATTR, needed);
+  lastDigits.set(root, needed);
+  return true;
 };
 
 // Style reads, then every mirror and probe write, then every layout read, then
@@ -444,6 +542,19 @@ const reconcile = (targets: Iterable<HTMLElement>): void => {
   for (const job of jobs) measure(job);
   for (const job of jobs) job.probe?.remove();
   for (const job of jobs) write(job);
+  const relayout: HTMLElement[] = [];
+  for (const { root } of read) {
+    const settling = digitRelayouts.has(root);
+    digitRelayouts.delete(root);
+    if (enabled && !isStreaming(root) && renumber(root, !settling)) {
+      markAllDirty(root);
+      relayout.push(root);
+    }
+  }
+  if (relayout.length > 0) {
+    schedule(...relayout);
+    for (const root of relayout) digitRelayouts.add(root);
+  }
 };
 
 const reconcileAll = (): void =>
@@ -474,7 +585,10 @@ const flush = (): void => {
 // React commits several times per frame while a message settles; one
 // reconcile per frame covers them all.
 function schedule(...targets: HTMLElement[]): void {
-  for (const root of targets) queued.add(root);
+  for (const root of targets) {
+    queued.add(root);
+    digitRelayouts.delete(root);
+  }
   if (flushQueued) return;
   flushQueued = true;
   window.requestAnimationFrame(flush);
@@ -516,10 +630,24 @@ const mutationObserver = new MutationObserver((records) => {
         for (const root of node.querySelectorAll<HTMLElement>(ROOT_SELECTOR)) touched.add(root);
       }
     }
+    if (record.type === 'attributes' && record.attributeName === 'dir') {
+      for (const desc of el.querySelectorAll<HTMLElement>(ROOT_SELECTOR)) {
+        markAllDirty(desc);
+        touched.add(desc);
+      }
+    }
     const root = el.closest<HTMLElement>('.chat-markdown');
     if (!root || !isAssistantRoot(root)) continue;
     const source = el.closest(`[${SOURCE_ATTR}]`);
-    if (source) dirty.add(source);
+    if (source) {
+      dirty.add(source);
+    } else if (record.type === 'attributes') {
+      if (el === root) {
+        if (record.attributeName === 'dir') markAllDirty(root);
+      } else {
+        for (const block of topBlocks(root)) if (el.contains(block)) dirty.add(block);
+      }
+    }
     touched.add(root);
   }
   if (removed) pruneRoots();
@@ -626,6 +754,7 @@ const start = (): void => {
     attributeFilter: [
       'data-streaming',
       'data-message-role',
+      'dir',
       'class',
       'href',
       'src',

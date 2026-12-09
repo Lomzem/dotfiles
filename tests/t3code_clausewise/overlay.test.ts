@@ -85,26 +85,57 @@ type Options = {
   /** Scales every client rect, as a CSS zoom on the page does. */
   readonly zoom?: number;
   readonly bundle?: string;
+  readonly extraCss?: string;
 };
 
 const open = async (body: string, options: Options = {}): Promise<Page> => {
-  const { storage = {}, zoom = 1 } = options;
-  const dom = new JSDOM(`<!doctype html><html><head><style>${css}</style></head><body>${body}</body></html>`, {
-    runScripts: 'outside-only',
-    pretendToBeVisual: true,
-    url: 'http://app.test/'
-  });
+  const { storage = {}, zoom = 1, extraCss = '' } = options;
+  const dom = new JSDOM(
+    `<!doctype html><html><head><style>${css}\n${extraCss}</style></head><body>${body}</body></html>`,
+    {
+      runScripts: 'outside-only',
+      pretendToBeVisual: true,
+      url: 'http://app.test/'
+    }
+  );
   const { window } = dom;
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
   let width = 640;
   let charPx = CHAR_PX;
   const boxes = new Map<Element, Box>();
   const observers: { callback: ResizeObserverCallback; targets: Set<Element> }[] = [];
-  // Layout widths: a hidden element, or one in a closed <details>, has none.
+  const px = (value: string): number => {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const isProbe = (el: HTMLElement): boolean =>
+    el.classList.contains('cw-probe-sample') || el.classList.contains('cw-probe-indent');
+  const ancestorInsets = (el: HTMLElement): { left: number; right: number } => {
+    let left = 0;
+    let right = 0;
+    for (let up = el.parentElement; up && up !== window.document.body; up = up.parentElement) {
+      const style = window.getComputedStyle(up);
+      left += px(style.paddingLeft) + px(style.borderLeftWidth);
+      right += px(style.paddingRight) + px(style.borderRightWidth);
+    }
+    return { left, right };
+  };
+  const boxWidth = (el: HTMLElement): number => {
+    // Chromium 131+ hides closed <details> via ::details-content { content-visibility: hidden },
+    // keeping non-zero clientWidth on non-summary descendants.
+    if (el.closest('[hidden]')) return 0;
+    if (!el.closest('.chat-markdown')) return width;
+    const { left, right } = ancestorInsets(el);
+    return Math.max(0, width - left - right);
+  };
+  // Layout widths: a [hidden] element has none.
   Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.closest('[hidden], details:not([open]) > :not(summary)') ? 0 : width;
+      const outer = boxWidth(this);
+      if (outer === 0 || !this.closest('.chat-markdown')) return outer;
+      const style = window.getComputedStyle(this);
+      return Math.max(0, outer - px(style.borderLeftWidth) - px(style.borderRightWidth));
     }
   });
   const probeWidth = (el: HTMLElement): number =>
@@ -116,13 +147,27 @@ const open = async (body: string, options: Options = {}): Promise<Page> => {
   Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', {
     configurable: true,
     get(this: HTMLElement) {
-      return probeWidth(this);
+      return isProbe(this) ? probeWidth(this) : boxWidth(this);
     }
   });
   window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const { top = 0, right = 0, bottom = 0, width: w = probeWidth(this) } = boxes.get(this) ?? {};
-    const [t, r, b, x] = [top, right, bottom, w].map((value) => value * zoom) as [number, number, number, number];
-    return { x: r - x, y: t, top: t, left: r - x, right: r, bottom: b, width: x, height: b - t, toJSON() {} } as DOMRect;
+    const explicit = boxes.get(this);
+    if (explicit || !this.closest('.chat-markdown') || isProbe(this)) {
+      const { top = 0, right = 0, bottom = 0, width: w = probeWidth(this) } = explicit ?? {};
+      const [t, r, b, x] = [top, right, bottom, w].map((value) => value * zoom) as [
+        number,
+        number,
+        number,
+        number
+      ];
+      return { x: r - x, y: t, top: t, left: r - x, right: r, bottom: b, width: x, height: b - t, toJSON() {} } as DOMRect;
+    }
+    const { left, right } = ancestorInsets(this);
+    const w = boxWidth(this);
+    const l = left * zoom;
+    const r = (w > 0 ? Math.max(left, width - right) : left) * zoom;
+    const scaledW = w * zoom;
+    return { x: l, y: 0, top: 0, left: l, right: r, bottom: 0, width: scaledW, height: 0, toJSON() {} } as DOMRect;
   };
   const fonts = Object.assign(new window.EventTarget(), { ready: Promise.resolve() });
   Object.defineProperty(window.document, 'fonts', { configurable: true, value: fonts });
@@ -599,6 +644,7 @@ describe('lifecycle', () => {
   test('a block in a closed details formats when the details opens, with no text change', async () => {
     const page = await open(assistant(`<details id="more"><summary>More</summary><p id="inside">${PROSE}</p></details>`));
     const inside = page.document.getElementById('inside')!;
+    expect(inside.clientWidth).toBeGreaterThan(0);
     expect(mirrorOf(inside)).toBeNull();
     expect(inside.hasAttribute('data-cw-source')).toBe(false);
 
@@ -749,12 +795,16 @@ describe('reading the formatted message', () => {
   test.each([
     ['copy and citations', '[aria-hidden="true"], svg'],
     ['thread find and read-aloud', '[data-thread-find-ignore], svg']
-  ])('%s see every block once, with a space at every row break', async (_, skip) => {
+  ])('%s see every block once, with a space at every row break and no line numbers in text', async (_, skip) => {
     const page = await open(MESSAGE);
     page.relayout(200);
     const root = page.document.querySelector('.chat-markdown')!;
+    const lines = rows(root);
 
-    expect(rows(root).length).toBeGreaterThan(6);
+    expect(lines.length).toBeGreaterThan(6);
+    expect(lines.map((line) => line.getAttribute('data-line'))).toEqual(
+      lines.map((_, index) => String(index + 1))
+    );
     expect(walkerText(root, skip)).toBe([PROSE, ...ITEMS, QUOTE].join('\n'));
   });
 
@@ -827,7 +877,7 @@ describe('atoms', () => {
   ])('a %s bare atom keeps its spacing, and the row of what it touches, at every width', async (_, html, text, together) => {
     const page = await open(assistant(`<p id="bare">${html}</p>`));
     const p = page.document.getElementById('bare')!;
-    for (let width = 96; width <= 400; width += 8) {
+    for (let width = 122; width <= 400; width += 8) {
       page.relayout(width);
       const mirror = mirrorOf(p)!;
       expect(rendered(mirror)).toBe(text);
@@ -924,5 +974,416 @@ describe('interactive state', () => {
 
     expect(page.document.querySelector('[data-cw-mirror]')).toBeNull();
     expect(p.hasAttribute('data-cw-source')).toBe(false);
+  });
+});
+
+describe('line numbers', () => {
+  const seq = (n: number): string[] => Array.from({ length: n }, (_, index) => String(index + 1));
+  const ownedLines = (root: Element): HTMLElement[] =>
+    rows(root).filter((line) => line.closest('.chat-markdown') === root);
+  const lineNumbers = (root: Element): (string | null)[] =>
+    ownedLines(root).map((line) => line.getAttribute('data-line'));
+
+  test('numbers paragraphs, lists and blockquotes 1..N while skipping raw blocks', async () => {
+    const page = await open(
+      assistant(`
+        <h2>Heading stays raw</h2>
+        <p id="p1">${PROSE}</p>
+        <div class="chat-markdown-codeblock"><pre><code>const x = 1;</code></pre></div>
+        <ul>
+          <li>First bullet, though Holmes checked it.
+            <ul><li>Nested bullet about the letter.</li></ul>
+          </li>
+        </ul>
+        <div class="chat-markdown-table-container"><table><tbody><tr><td><p>${PROSE}</p></td></tr></tbody></table></div>
+        <ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" disabled> Raw task item.</li></ul>
+        <blockquote><p>Quoted clause, though Watson disagreed.</p></blockquote>
+        <p id="ref">${PROSE}<sup><a href="#fn1" data-footnote-ref="">1</a></sup></p>
+        <p id="p2">Final paragraph after the raw blocks, if any remain.</p>
+        <section data-footnotes=""><ol><li id="fn1"><p>Footnote body.</p></li></ol></section>`)
+    );
+    const root = page.document.querySelector('.chat-markdown')!;
+    const lines = ownedLines(root);
+
+    expect(lines.length).toBeGreaterThan(5);
+    expect(lineNumbers(root)).toEqual(seq(lines.length));
+    expect(root.getAttribute('data-cw-digits')).toBe('2');
+    expect(mirrorOf(page.document.getElementById('ref')!)).toBeNull();
+    expect(
+      page.document.querySelector(
+        'h2 .cw-line, pre .cw-line, table .cw-line, .contains-task-list .cw-line, .task-list-item .cw-line, [data-footnotes] .cw-line'
+      )
+    ).toBeNull();
+  });
+
+  test('restarts numbering at 1 for each assistant message and nested chat-markdown', async () => {
+    const page = await open(
+      assistant(`
+        <p id="outer-a">${PROSE}</p>
+        <div class="embedded">
+          <div class="chat-markdown" id="nested">
+            <p id="inner-p">${PROSE}</p>
+          </div>
+        </div>
+        <p id="outer-b">Second outer paragraph, though short.</p>`) +
+        assistant(`<p id="msg2">${PROSE}</p>`)
+    );
+    const [outer, nested, second] = [...page.document.querySelectorAll('.chat-markdown')];
+
+    const outerNums = lineNumbers(outer!);
+    const nestedNums = lineNumbers(nested!);
+    const secondNums = lineNumbers(second!);
+
+    expect(outerNums.length).toBeGreaterThan(2);
+    expect(nestedNums.length).toBeGreaterThan(1);
+    expect(secondNums.length).toBeGreaterThan(1);
+    expect(outerNums).toEqual(seq(outerNums.length));
+    expect(nestedNums).toEqual(seq(nestedNums.length));
+    expect(secondNums).toEqual(seq(secondNums.length));
+    expect(outer!.getAttribute('data-cw-digits')).toBe('2');
+    expect(nested!.getAttribute('data-cw-digits')).toBe('2');
+    expect(second!.getAttribute('data-cw-digits')).toBe('2');
+  });
+
+  test('outer data-streaming leaves nested chat-markdown mirrors, numbering, and digits intact', async () => {
+    const page = await open(
+      assistant(`
+        <p id="outer-p">${PROSE}</p>
+        <div class="embedded">
+          <div class="chat-markdown" id="nested">
+            <p id="inner-p">${PROSE}</p>
+          </div>
+        </div>`)
+    );
+    const { document } = page;
+    const outer = document.querySelector<HTMLElement>('.chat-markdown')!;
+    const nested = document.getElementById('nested')!;
+    const outerP = document.getElementById('outer-p')!;
+    const innerP = document.getElementById('inner-p')!;
+    const innerMirror = mirrorOf(innerP)!;
+    const innerNums = lineNumbers(nested);
+
+    outer.setAttribute('data-streaming', '');
+    await page.settle();
+
+    expect(mirrorOf(outerP)).toBeNull();
+    expect(outer.hasAttribute('data-cw-digits')).toBe(false);
+    expect(mirrorOf(innerP)).toBe(innerMirror);
+    expect(lineNumbers(nested)).toEqual(innerNums);
+    expect(nested.getAttribute('data-cw-digits')).toBe('2');
+
+    outer.removeAttribute('data-streaming');
+    await page.settle();
+
+    expect(rows(mirrorOf(outerP)).length).toBeGreaterThan(1);
+    expect(outer.getAttribute('data-cw-digits')).toBe('2');
+    expect(mirrorOf(innerP)).toBe(innerMirror);
+    expect(lineNumbers(nested)).toEqual(innerNums);
+  });
+
+  test('renumbers after a block edit, details open/close, or block removal without remounting siblings', async () => {
+    const page = await open(
+      assistant(`
+        <p id="first">Short opening line.</p>
+        <details id="more"><summary>More</summary><p id="hidden">${PROSE}</p></details>
+        <p id="last">Closing paragraph, though Watson read it twice.</p>`)
+    );
+    const { document } = page;
+    const root = document.querySelector('.chat-markdown')!;
+    const first = document.getElementById('first')!;
+    const details = document.getElementById('more')!;
+    const hidden = document.getElementById('hidden')!;
+    const last = document.getElementById('last')!;
+    const lastMirror = mirrorOf(last)!;
+    const initialLastStart = Number(rows(lastMirror)[0]!.getAttribute('data-line'));
+
+    expect(hidden.clientWidth).toBeGreaterThan(0);
+    expect(mirrorOf(hidden)).toBeNull();
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+
+    first.firstChild!.nodeValue = `${PROSE} ${PROSE}`;
+    await page.settle();
+    expect(mirrorOf(last)).toBe(lastMirror);
+    const afterEditLastStart = Number(rows(lastMirror)[0]!.getAttribute('data-line'));
+    expect(afterEditLastStart).toBeGreaterThan(initialLastStart);
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+
+    const editedFirstMirror = mirrorOf(first)!;
+    details.setAttribute('open', '');
+    await page.settle();
+    const hiddenMirror = mirrorOf(hidden)!;
+    expect(hiddenMirror).not.toBeNull();
+    expect(mirrorOf(first)).toBe(editedFirstMirror);
+    expect(mirrorOf(last)).toBe(lastMirror);
+    const afterRevealLastStart = Number(rows(lastMirror)[0]!.getAttribute('data-line'));
+    expect(afterRevealLastStart).toBeGreaterThan(afterEditLastStart);
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+
+    details.removeAttribute('open');
+    await page.settle();
+    expect(hidden.clientWidth).toBeGreaterThan(0);
+    expect(mirrorOf(hidden)).toBeNull();
+    expect(hidden.hasAttribute('data-cw-source')).toBe(false);
+    expect(hiddenMirror.isConnected).toBe(false);
+    expect(mirrorOf(first)).toBe(editedFirstMirror);
+    expect(mirrorOf(last)).toBe(lastMirror);
+    expect(Number(rows(lastMirror)[0]!.getAttribute('data-line'))).toBe(afterEditLastStart);
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+
+    details.setAttribute('open', '');
+    await page.settle();
+    expect(rows(mirrorOf(hidden)).length).toBeGreaterThan(0);
+    expect(mirrorOf(first)).toBe(editedFirstMirror);
+    expect(mirrorOf(last)).toBe(lastMirror);
+    expect(Number(rows(lastMirror)[0]!.getAttribute('data-line'))).toBe(afterRevealLastStart);
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+
+    first.remove();
+    await page.settle();
+    expect(mirrorOf(last)).toBe(lastMirror);
+    expect(Number(rows(lastMirror)[0]!.getAttribute('data-line'))).toBeLessThan(afterRevealLastStart);
+    expect(lineNumbers(root)).toEqual(seq(ownedLines(root).length));
+    expect(editedFirstMirror.isConnected).toBe(false);
+  });
+
+  test('leaves data-cw-digits off a raw-only assistant message', async () => {
+    const page = await open(
+      assistant(`
+        <h2>Only a heading</h2>
+        <div class="chat-markdown-codeblock"><pre><code>bun test</code></pre></div>
+        <div class="chat-markdown-table-container"><table><tbody><tr><td><p>${PROSE}</p></td></tr></tbody></table></div>
+        <ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" disabled> Raw task.</li></ul>
+        <p>${PROSE}<sup><a href="#fn1" data-footnote-ref="">1</a></sup></p>`)
+    );
+    expect(page.document.querySelector('.chat-markdown')!.hasAttribute('data-cw-digits')).toBe(false);
+  });
+
+  test('expands data-cw-digits at 100+ lines with a narrower relayout, then shrinks back below 100', async () => {
+    const probe = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho';
+    const findThresholdWidth = async (): Promise<number> => {
+      const p = await open(assistant(`<p id="t">${probe}</p>`));
+      const root = p.document.querySelector<HTMLElement>('.chat-markdown')!;
+      const el = p.document.getElementById('t')!;
+      const padStart = () => Number.parseFloat(p.window.getComputedStyle(root).paddingInlineStart);
+      const twoDigitGutter = padStart();
+      root.setAttribute('data-cw-digits', '3');
+      const step = padStart() - twoDigitGutter;
+      root.setAttribute('data-cw-digits', '2');
+      expect(step).toBeGreaterThan(0);
+      for (let w = 240; w <= 560; w += 4) {
+        p.relayout(w);
+        const wide = rows(mirrorOf(el)).length;
+        p.relayout(w - step);
+        const narrow = rows(mirrorOf(el)).length;
+        if (narrow > wide) return w;
+      }
+      throw new Error('no wrap threshold found');
+    };
+    const thresholdWidth = await findThresholdWidth();
+
+    const page = await open(assistant(`<p id="lead">${probe}</p>`));
+    const { document } = page;
+    const root = document.querySelector<HTMLElement>('.chat-markdown')!;
+    const lead = document.getElementById('lead')!;
+    page.relayout(thresholdWidth);
+    const leadAtTwoDigits = rows(mirrorOf(lead)).length;
+    expect(root.getAttribute('data-cw-digits')).toBe('2');
+
+    const extras = Array.from({ length: 30 }, (_, i) => `<p class="extra" id="e${i}">${PROSE}</p>`).join('');
+    root.insertAdjacentHTML('beforeend', extras);
+    await page.settle();
+    await page.settle();
+
+    const lines = ownedLines(root);
+    expect(lines.length).toBeGreaterThanOrEqual(100);
+    expect(root.getAttribute('data-cw-digits')).toBe('3');
+    expect(lineNumbers(root)).toEqual(seq(lines.length));
+    expect(rows(mirrorOf(lead)).length).toBeGreaterThan(leadAtTwoDigits);
+
+    for (const el of root.querySelectorAll('.extra')) el.remove();
+    await page.settle();
+    await page.settle();
+    expect(root.getAttribute('data-cw-digits')).toBe('2');
+    expect(rows(mirrorOf(lead)).length).toBe(leadAtTwoDigits);
+  });
+
+  test('toggles a 100+ line message back on directly at 3 digits and clears digits on streaming or role change', async () => {
+    const paragraphs = Array.from({ length: 35 }, (_, i) => `<p id="p${i}">${PROSE}</p>`).join('');
+    const page = await open(assistant(paragraphs));
+    await page.settle();
+    const { document, window } = page;
+    const row = document.querySelector('[data-message-role="assistant"]')!;
+    const root = document.querySelector<HTMLElement>('.chat-markdown')!;
+    const first = document.getElementById('p0')!;
+
+    expect(ownedLines(root).length).toBeGreaterThanOrEqual(100);
+    expect(root.getAttribute('data-cw-digits')).toBe('3');
+
+    page.clickToggle();
+    expect(root.hasAttribute('data-cw-digits')).toBe(false);
+
+    const seenDigits: (string | null)[] = [];
+    const observer = new window.MutationObserver((records) => {
+      for (const record of records) {
+        if (record.attributeName === 'data-cw-digits') seenDigits.push(root.getAttribute('data-cw-digits'));
+      }
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-cw-digits'] });
+
+    page.clickToggle();
+    const firstPassMirror = mirrorOf(first)!;
+    expect(root.getAttribute('data-cw-digits')).toBe('3');
+    expect(ownedLines(root).length).toBeGreaterThanOrEqual(100);
+    await page.settle();
+    observer.disconnect();
+    expect(mirrorOf(first)).toBe(firstPassMirror);
+    expect(seenDigits).toEqual(['3']);
+
+    root.setAttribute('data-streaming', '');
+    await page.settle();
+    expect(root.hasAttribute('data-cw-digits')).toBe(false);
+    root.removeAttribute('data-streaming');
+    await page.settle();
+    expect(root.getAttribute('data-cw-digits')).toBe('3');
+
+    row.setAttribute('data-message-role', 'user');
+    await page.settle();
+    expect(root.hasAttribute('data-cw-digits')).toBe(false);
+  });
+
+  test('computes zoom-safe --cw-gutter-x and --cw-num-size for lists and blockquotes', async () => {
+    const markdownCss = `
+      .chat-markdown ul { padding-inline-start: 1.25rem; }
+      .chat-markdown ol { padding-inline-start: 1.5rem; }
+      .chat-markdown blockquote { border-inline-start: 2px solid; padding-inline-start: 0.8rem; }
+    `;
+    const markup = assistant(`
+      <p id="plain">${PROSE}</p>
+      <ul id="ul">
+        <li>Outer bullet, though Holmes checked it.
+          <ul><li>Nested bullet about the letter.</li></ul>
+        </li>
+      </ul>
+      <ol id="ol"><li>Ordered item, though Watson answered.</li></ol>
+      <blockquote id="bq">
+        <p>Quoted paragraph, though brief.</p>
+        <ul><li>Quoted list item, though nested.</li></ul>
+      </blockquote>`);
+
+    const metricsAt = async (zoom: number) => {
+      const page = await open(markup, { zoom, extraCss: markdownCss });
+      const { document } = page;
+      const gutterX = (el: HTMLElement | null) => el?.style.getPropertyValue('--cw-gutter-x') ?? null;
+      const numSize = (el: HTMLElement | null) => el?.style.getPropertyValue('--cw-num-size') ?? null;
+      const plainSlot = mirrorOf(document.getElementById('plain')!)!.querySelector<HTMLElement>('.cw-rows');
+      const ulMirror = mirrorOf(document.getElementById('ul')!)!;
+      const olMirror = mirrorOf(document.getElementById('ol')!)!;
+      const bqMirror = mirrorOf(document.getElementById('bq')!)!;
+      return {
+        plain: gutterX(plainSlot),
+        ul: gutterX(ulMirror.querySelector<HTMLElement>(':scope > ul > li > .cw-rows')),
+        nestedUl: gutterX(ulMirror.querySelector<HTMLElement>('ul ul > li > .cw-rows')),
+        ol: gutterX(olMirror.querySelector<HTMLElement>(':scope > ol > li > .cw-rows')),
+        bqPara: gutterX(bqMirror.querySelector<HTMLElement>(':scope > blockquote > p.cw-rows')),
+        bqUl: gutterX(bqMirror.querySelector<HTMLElement>(':scope > blockquote > ul > li > .cw-rows')),
+        numSize: numSize(plainSlot)
+      };
+    };
+
+    const expected = {
+      plain: '25.6px',
+      ul: '45.6px',
+      nestedUl: '65.6px',
+      ol: '49.6px',
+      bqPara: '40.4px',
+      bqUl: '60.4px',
+      numSize: '12.8px'
+    };
+    expect(await metricsAt(1)).toEqual(expected);
+    expect(await metricsAt(1.5)).toEqual(expected);
+  });
+
+  test('anchors gutter geometry to chat-markdown direction across mixed rtl and ltr blocks', async () => {
+    const markdownCss = `
+      .chat-markdown blockquote { border-inline-start: 2px solid; padding-inline-start: 0.8rem; }
+    `;
+    const inner = `
+      <p id="plain">${PROSE}</p>
+      <blockquote id="ltr-bq" dir="ltr"><p>Left-to-right quote, though brief.</p></blockquote>
+      <blockquote id="rtl-bq" dir="rtl"><p>Right-to-left quote, though brief.</p></blockquote>`;
+    const page = await open(assistant(inner), { extraCss: markdownCss });
+    const { document } = page;
+    const root = document.querySelector<HTMLElement>('.chat-markdown')!;
+    const read = (id: string) => {
+      const mirror = mirrorOf(document.getElementById(id)!)!;
+      const slot = mirror.querySelector<HTMLElement>('.cw-rows')!;
+      return {
+        rtl: mirror.getAttribute('data-cw-rtl'),
+        gutterX: slot.style.getPropertyValue('--cw-gutter-x')
+      };
+    };
+
+    // LTR root: gutter sits on the physical left, so only the LTR blockquote adds left inset.
+    expect(read('plain')).toEqual({ rtl: null, gutterX: '25.6px' });
+    expect(read('ltr-bq')).toEqual({ rtl: null, gutterX: '40.4px' });
+    expect(read('rtl-bq')).toEqual({ rtl: null, gutterX: '25.6px' });
+
+    // Flipping root to RTL moves the gutter to the physical right, so now only the RTL blockquote adds right inset.
+    root.setAttribute('dir', 'rtl');
+    await page.settle();
+    expect(read('plain')).toEqual({ rtl: '1', gutterX: '25.6px' });
+    expect(read('ltr-bq')).toEqual({ rtl: '1', gutterX: '25.6px' });
+    expect(read('rtl-bq')).toEqual({ rtl: '1', gutterX: '40.4px' });
+
+    // A root that starts RTL sets data-cw-rtl and anchors LTR children to the right gutter on first paint.
+    const rtlPage = await open(
+      `<div data-timeline-row-kind="message" data-message-role="assistant">
+         <div class="chat-markdown w-full" dir="rtl">${inner}</div>
+       </div>`,
+      { extraCss: markdownCss }
+    );
+    const readRtl = (id: string) => {
+      const mirror = mirrorOf(rtlPage.document.getElementById(id)!)!;
+      const slot = mirror.querySelector<HTMLElement>('.cw-rows')!;
+      return {
+        rtl: mirror.getAttribute('data-cw-rtl'),
+        gutterX: slot.style.getPropertyValue('--cw-gutter-x')
+      };
+    };
+    expect(readRtl('plain')).toEqual({ rtl: '1', gutterX: '25.6px' });
+    expect(readRtl('ltr-bq')).toEqual({ rtl: '1', gutterX: '25.6px' });
+    expect(readRtl('rtl-bq')).toEqual({ rtl: '1', gutterX: '40.4px' });
+  });
+
+  test('locks --cw-num-size and --cw-gutter-x to the root font size across differently sized blocks and root font changes', async () => {
+    const markdownCss = `
+      .chat-markdown blockquote { border-inline-start: 2px solid; padding-inline-start: 1em; }
+    `;
+    const page = await open(
+      assistant(`
+        <p id="plain">${PROSE}</p>
+        <blockquote id="big" style="font-size: 20px"><p>Larger quoted text, though brief.</p></blockquote>`),
+      { extraCss: markdownCss }
+    );
+    const { document } = page;
+    const root = document.querySelector<HTMLElement>('.chat-markdown')!;
+    const read = (id: string) => {
+      const slot = mirrorOf(document.getElementById(id)!)!.querySelector<HTMLElement>('.cw-rows')!;
+      return {
+        gutterX: slot.style.getPropertyValue('--cw-gutter-x'),
+        numSize: slot.style.getPropertyValue('--cw-num-size')
+      };
+    };
+
+    expect(read('plain')).toEqual({ gutterX: '25.6px', numSize: '12.8px' });
+    expect(read('big')).toEqual({ gutterX: '47.6px', numSize: '12.8px' });
+
+    root.style.fontSize = '24px';
+    page.setCharPx(CHAR_PX * 1.5);
+    page.setWidth(640);
+    await page.settle(200);
+
+    expect(read('plain')).toEqual({ gutterX: '38.4px', numSize: '19.2px' });
+    expect(read('big')).toEqual({ gutterX: '60.4px', numSize: '19.2px' });
   });
 });
