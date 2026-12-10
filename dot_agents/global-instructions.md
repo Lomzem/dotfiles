@@ -49,6 +49,10 @@ Write replies to the user after applying the `$unslop` skill.
 - **Scratch and plans:** Write throwaway files and temporary multi-phase plans
   to `/tmp/<task-slug>/`. Delete temporary plans when the work lands.
 
+# Commit Messages
+
+Commit messages for version control systems like `git` should follow **Conventional Commit** format.
+
 # Secrets
 
 - If a credential was exposed, stop propagating it and have it revoked or
