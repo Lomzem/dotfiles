@@ -14,7 +14,7 @@ Bring in three delegates to help with the user's request, usually for review
 or feedback. Use one strong model from each of three different providers, at
 high reasoning effort. If the user's instructions name council members, use
 those. Otherwise pick a strong model from each provider, for
-example Claude Opus, GPT-6.1 Sol, and Gemini Neon.
+example Claude Opus, GPT-6.3 Astra, and Gemini Neon.
 
 In T3 Code, use `orchestrator_capabilities` to resolve the models, then
 `delegate_task` to start one delegate per model in parallel. If you cannot
@@ -45,7 +45,7 @@ Rounds: 2
 | Delegate | Round 1 | Round 2 |
 | --- | --- | --- |
 | Claude Opus | 7/10 | 9/10 |
-| GPT-6.1 Sol | 8/10 | 10/10 |
+| GPT-6.3 Astra | 8/10 | 10/10 |
 | Gemini Neon | 7/10 | 9/10 |
 ```
 
@@ -57,8 +57,3 @@ outcome.
 
 Do not let repeated reviews result in scope creep. It is your job to fight to
 keep scope limited.
-
-**Important**: limiting scope creep is especially true for OpenAI/Codex/GPT
-models. They are often excessively stubborn. Opus and Neon have much better
-judgement. If both Opus and Neon approve, do not allow Sol to block progress or
-introduce unnecessary complexity to the task.
