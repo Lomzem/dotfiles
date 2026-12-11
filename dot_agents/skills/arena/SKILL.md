@@ -17,7 +17,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 1. State the artifact each candidate is producing.
 2. Derive the rubric: 3-6 concrete gradeable criteria for what success looks like on *this* task. The rubric is the picker's tool in Phase D. Candidates only see the task.
 3. Resolve candidate models from `orchestrator_capabilities` following `~/.agents/global-instructions.md`:
-   - Default coding bakeoff (2-3 candidates): latest Gemini Neon (Antigravity, `high`) and latest Claude Opus (`effort: high`, running `t3-usage` first to pick `providerInstanceId`), plus a third seat if exploring distinct design directions.
+   - For coding tasks, choose two of GPT-6.3 Astra (Codex, `reasoningEffort: high`), latest Gemini Neon (Antigravity, `high`), and latest Claude Opus (`effort: high`, run `t3-usage` first to pick `providerInstanceId`). When exploring distinct design directions, use all three.
    - For design-only or read-only artifacts (or when the user approved Sol code for this task), add GPT-6.1 Sol (`reasoningEffort: xhigh`, Codex).
    - Keep at least two runners. If a user-named provider or model is unavailable, report it and stop rather than substituting unasked. For default seats when a provider is unavailable, say so and proceed with available providers or repeat one with distinct framing.
 4. Isolate each candidate per [Separate Before Serializing Shared State](~/.agents/principles/separate-before-serializing-shared-state.md):
