@@ -1,0 +1,6 @@
+["design-taste-frontend"]
+    type = "archive"
+    url = "https://github.com/Leonxlnx/taste-skill/archive/952435f63acece7d2fcb4b4d3c1786c1c43603e0.tar.gz"
+    checksum.sha256 = "a812a0c327958403cdaa703cd7aafa0519c41b65b764ee76efc832e58588a882"
+    stripComponents = 3
+    include = ["*/skills/taste-skill/{assets,library,references,scripts}/**"]

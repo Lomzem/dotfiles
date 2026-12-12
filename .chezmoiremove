@@ -36,5 +36,6 @@
 # Retired local skill.
 .agents/skills/visual-report
 
-# Replaced by Impeccable (.agents/skills/impeccable).
+# Replaced by Taste Skill (.agents/skills/design-taste-frontend).
 .agents/skills/frontend-design
+.agents/skills/impeccable
