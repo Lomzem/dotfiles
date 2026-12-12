@@ -56,10 +56,3 @@ Before adding test, answer:
   then review the final diff.
 - Report causes, retained contracts, proof/cost, production versus test LOC,
   follow-ups. Commit/push/land only with task authority.
-
-## Origin
-
-Adapted from [OpenClaw test-audit](https://github.com/openclaw/openclaw/tree/main/.agents/skills/test-audit)
-for shared use in Codex and Claude. Resolve commands and ownership rules from
-the target repository’s instructions and tooling. The bundled references replace
-OpenClaw-specific dependencies.
