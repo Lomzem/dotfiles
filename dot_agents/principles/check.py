@@ -8,7 +8,7 @@ def main():
     root = Path(__file__).resolve().parent
     index = (root / "README.md").read_text()
     references = set(root.glob("*.md")) - {root / "README.md", root / "SOURCES.md"}
-    assert len(references) == 24, f"Expected 24 principles, found {len(references)}"
+    assert len(references) == 25, f"Expected 25 principles, found {len(references)}"
     linked = set()
     for document in root.glob("*.md"):
         for target in re.findall(r"\]\(([^)]+)\)", document.read_text()):

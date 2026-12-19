@@ -16,12 +16,9 @@ List every unstructured agent-facing file in scope, including `AGENTS.md`, `CLAU
 
 ## 2. Enforce first and delete dead prose
 
-Apply [Encode Lessons in Structure](~/.agents/principles/encode-lessons-in-structure.md) before ablating any prose.
+Before ablating any prose, apply [Encode Lessons in Structure](~/.agents/principles/encode-lessons-in-structure.md), including its agent-facing prose section, to every classified claim in scope. Each claim ends deleted, replaced by a verified check, or kept as a judgment call in the file the principle assigns.
 
-1. Delete claims that restate code, types, package scripts, or rules an existing linter or compiler check already enforces.
-2. Convert remaining mechanically enforceable claims in scope into types, typed APIs, lints whose error messages name the replacement, or tests. Verify each new check fails on a real violation, then delete the replaced prose completely. Never leave duplicate prose beside the check.
-3. Never delete an operational, runtime, or security rule based on a speculative sketch for code you did not inspect or edit. Keep operational, risk, and policy guardrails until real enforcing code exists and passes verification.
-4. Shrink always-on root files such as `AGENTS.md` and `CLAUDE.md` to concise survivors that checks cannot catch. Keep task-specific judgment calls in on-demand skills or path-scoped rules instead of moving them into always-on root files.
+Never delete an operational, runtime, or security rule based on a speculative sketch for code you did not inspect or edit. Keep operational, risk, and policy guardrails until real enforcing code exists and passes verification.
 
 If zero prose survives Step 2, or if you are reviewing a single short file whose only survivors are concise unencodable operational or policy guardrails, stop here and reply concisely without adding an ablation section or byte-count ceremony. When the caller only asked for an audit and pruned files across multiple docs, close with a brief next-step pointer to Step 3 for the surviving prose instead of padding the reply with an unrun plan.
 

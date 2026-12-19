@@ -6,9 +6,7 @@ disable-model-invocation: true
 
 # Correct
 
-The operator keeps correcting agents in this repo for the same mistakes. Change the repo so the next agent can't make them.
-
-Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Design the repo so a change that looks right from one file is right for the whole repo.
+The operator keeps correcting agents in this repo for the same mistakes. Change the repo so the next agent can't make them. The target design is in [Make the local change the correct one](~/.agents/principles/minimize-reader-load.md#make-the-local-change-the-correct-one), and the enforcement levels are in [Encode Lessons in Structure](~/.agents/principles/encode-lessons-in-structure.md). Read both in full first.
 
 ## Find the mistake classes
 
@@ -16,10 +14,7 @@ First, read recent commits, reverts, review comments, agent instruction files, a
 
 ## Fix each class at the highest level that works
 
-1. **Eliminate it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete old ways and dead code an agent would copy.
-2. **Enforce it with types so the bad state can't be written.** If bad code still compiles, add a lint or CI check whose error names the file, type, or function to use instead. If the pattern is already common, fail only when a change adds more.
-3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
-4. **Write docs or agent rules last, only for judgment calls.** Nothing fails when an agent skips them.
+For each class, pick the highest level of the enforcement ladder that eliminates it. While at the test level, fix or delete tests in the class's area that fail the two imagined edits in [Test Behavior, Not Implementation](~/.agents/principles/test-behavior-not-implementation.md).
 
 ## Fix and prove
 

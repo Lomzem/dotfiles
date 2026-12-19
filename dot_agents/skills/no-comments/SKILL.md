@@ -14,12 +14,10 @@ Use the files or diff the user names. Otherwise review the changed lines since t
 
 ## Review
 
-Start a fresh, read-only comment review. In T3 Code, use the user's Sol routing through `delegate_task` with `reasoningEffort: xhigh`. Give the reviewer the fixed scope, the rules below, and a request for file and line references, proposed deletions, refactor targets, and evidence for keeps. If delegation is unavailable, apply the same rules yourself and report that you reviewed inline.
+Start a fresh, read-only comment review. In T3 Code, use the user's Sol routing through `delegate_task` with `reasoningEffort: xhigh`. Give the reviewer the fixed scope, the rules below, and a request for file and line references, proposed deletions, refactor targets, suppressions that need a code fix, and evidence for keeps. Require the reviewer to read the linked principle in full. If delegation is unavailable, apply the same rules yourself and report that you reviewed inline.
 
-- Delete narration that repeats the code, decorative headings, dead commented-out code, and stale rationale.
-- Keep legal notices, public API contracts, formatter directives, and concise explanations of proven external constraints that code cannot express. Keep issue or RFC links that supply evidence for such constraints.
-- Look up each lint or type suppression in scope. A suppression for a style-only or faulty rule can stay when the reason still applies. Flag suppressions that mask correctness or safety checks for a code fix.
-- Trace the affected symbol or call before judging warnings such as `IMPORTANT` or `do not remove`. When a comment explains surprising behavior in code you can change, name the smallest refactor that would make the behavior clear. Keep evidence of genuine constraints until the code or another check can enforce them.
+- Judge every comment and every lint or type suppression in scope against [Comment What Code Cannot Express](~/.agents/principles/comment-what-code-cannot-express.md).
+- Trace the affected symbol or call before judging warnings such as `IMPORTANT` or `do not remove`. When a comment explains surprising behavior in code you can change, name the smallest refactor that would make the behavior clear.
 
 ## Apply
 

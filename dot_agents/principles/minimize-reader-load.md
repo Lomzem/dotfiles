@@ -5,8 +5,12 @@ Maintainability is the work a reader must do to understand code. Track two axes:
 - **Collapse layers** that cost more than they save: pass-through wrappers and speculative indirection that hide no meaningful complexity. A single caller or implementation alone does not make a useful boundary redundant.
 - **Make adjacent layers change the abstraction.** A layer that repeats the same methods and arguments adds reader load without compression. Collapse pass-through layers.
 - **Demand interface compression.** A broad interface that hides little complexity makes readers learn both the surface and the implementation. Prefer boundaries that hide meaningful decisions.
-- **Shrink state scope:** prefer pure functions (returns over mutations), locals over fields, fields over module state, and module state over globals. Derive instead of sync.
+- **Shrink state scope:** prefer pure functions (returns over mutations), locals over fields, fields over module state, and module state over globals. Derive instead of sync: one source of truth replaces hand-synced lists.
 - **Name the invariant at the boundary,** not in every consumer, so the reader learns it once.
 - Before adding a layer or a piece of state, ask: does it reduce reader load elsewhere by at least as much?
 
 **The test:** can a new reader answer "where does X come from?" and "what can change X?" in under 30 seconds? If not, cut layers or cut state.
+
+## Make the local change the correct one
+
+Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Design so a change that looks right from one file is right for the whole repo. Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Delete old ways and dead code that a contributor would copy. When structure cannot rule out the wrong change, enforce the rule at the next level in [Encode Lessons in Structure](encode-lessons-in-structure.md).
