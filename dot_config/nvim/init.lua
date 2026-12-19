@@ -178,7 +178,7 @@ require("lazy").setup({
                     "json-lsp", -- json
                     "kdlfmt", -- niri
                     "lua-language-server", -- lua
-                    "prettier", -- javascript
+                    "oxfmt", -- markdown, javascript/typescript
                     "ruff", -- python
                     "shfmt", -- shell
                     "stylua", -- lua
@@ -237,11 +237,15 @@ require("lazy").setup({
                     formatters_by_ft = {
                         c = { "clang-format" },
                         cpp = { "clang-format" },
-                        javascript = { "prettier" },
+                        javascript = { "oxfmt" },
+                        javascriptreact = { "oxfmt" },
                         kdl = { "kdlfmt" },
                         lua = { "stylua" },
+                        markdown = { "oxfmt" },
                         python = { "ruff" },
                         toml = { "tombi" },
+                        typescript = { "oxfmt" },
+                        typescriptreact = { "oxfmt" },
                         zsh = { "shfmt" },
                     },
                 })

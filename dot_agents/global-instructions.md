@@ -37,7 +37,7 @@ articles and short words, one name for one thing, and put a condition before
 its instruction. This applies to chat replies, not to files, code, or commit
 messages.
 
-Write replies to the user after applying the `$unslop` skill.
+All replies to the user must use the rules from the `$unslop` skill.
 
 # Context
 
@@ -52,8 +52,3 @@ Write replies to the user after applying the `$unslop` skill.
 # Commit Messages
 
 Commit messages for version control systems like `git` should follow **Conventional Commit** format.
-
-# Secrets
-
-- If a credential was exposed, stop propagating it and have it revoked or
-  rotated before cleaning up history.
