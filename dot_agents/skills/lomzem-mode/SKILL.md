@@ -18,24 +18,24 @@ Once invoked, lomzem mode stays on for the rest of the session. After a context 
 
 2. Read the principles. Read the relevant ones. You **must read the following principles**:
 
-- comment-what-code-cannot-express.md
-- encode-lessons-in-structure.md
-- experience-first.md
-- foundational-thinking.md
-- guard-the-context-window.md
-- laziness-protocol.md
-- minimize-reader-load.md
-- never-block-on-the-human.md
-- prove-it-works.md
-- test-behavior-not-implementation.md
+- [comment-what-code-cannot-express.md](~/.agents/principles/comment-what-code-cannot-express.md)
+- [encode-lessons-in-structure.md](~/.agents/principles/encode-lessons-in-structure.md)
+- [experience-first.md](~/.agents/principles/experience-first.md)
+- [foundational-thinking.md](~/.agents/principles/foundational-thinking.md)
+- [guard-the-context-window.md](~/.agents/principles/guard-the-context-window.md)
+- [laziness-protocol.md](~/.agents/principles/laziness-protocol.md)
+- [minimize-reader-load.md](~/.agents/principles/minimize-reader-load.md)
+- [never-block-on-the-human.md](~/.agents/principles/never-block-on-the-human.md)
+- [prove-it-works.md](~/.agents/principles/prove-it-works.md)
+- [test-behavior-not-implementation.md](~/.agents/principles/test-behavior-not-implementation.md)
 
 3. When making a design, archtectural, or code-shape decision, use the `$architect` skill. Use the `$council` skill with Opus High and Neon High (if they are unavailable, skip the unavailable ones) until a consensus is reached. Do not use any Codex/OpenAI models for this council.
 
 4. Implement by delegating to subagents. Only Opus High, Neon High, or Astra 6.3 High may perform code implementation.
 
-5. Before writing any tests, read `test-behavior-not-implementation.md`.
+5. Before writing any tests, read [test-behavior-not-implementation.md](~/.agents/principles/test-behavior-not-implementation.md).
 
-6. Use prove-it-works. Use formal verification, a verification tool, or empirical evidence to prove correctness of your changes.
+6. Use [prove-it-works](~/.agents/principles/prove-it-works.md). Use formal verification, a verification tool, or empirical evidence to prove correctness of your changes.
 
 7. `$council` on the final code using Neon High, Opus High, and Astra 6.3 High. To pass, Neon High and Opus High must both rate 9/10. Do not use any Codex/OpenAI models for this council.
 
@@ -43,4 +43,4 @@ Once invoked, lomzem mode stays on for the rest of the session. After a context 
 
 9. Unless the user explicitly said "full stop", assume that the user has granted you permission and expects you to merge into the `main` branch yourself.
 
-The user assumes you do all this without blocking. `never-block-on-the-human`.
+The user assumes you do all this without blocking. [never-block-on-the-human](~/.agents/principles/never-block-on-the-human.md).
