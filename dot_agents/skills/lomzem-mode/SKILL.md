@@ -37,7 +37,7 @@ Once invoked, lomzem mode stays on for the rest of the session. After a context 
 
 6. Use [prove-it-works](~/.agents/principles/prove-it-works.md). Use formal verification, a verification tool, or empirical evidence to prove correctness of your changes.
 
-7. `$council` on the final code using Neon High, Opus High, and Astra 6.3 High. To pass, Neon High and Opus High must both rate 9/10. Do not use any Codex/OpenAI models for this council.
+7. `$council` on the final code using Neon High and Opus High High. To pass, Neon High and Opus High must both rate 9/10. Do not use any Codex/OpenAI models for this council.
 
 8. Make a PR and babysit it.
 
