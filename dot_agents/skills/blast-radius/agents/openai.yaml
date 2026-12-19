@@ -1,3 +1,0 @@
-interface:
-  display_name: "Blast Radius"
-  short_description: "Trace downstream breakage and prove the key safety fact in code"
