@@ -1,7 +1,6 @@
 ---
 name: swarm
 description: "Fan out N parallel workers, drain them, and return one report. Use for /swarm, 'swarm this', or parallel coverage, races, gauntlets, and exploration."
-disable-model-invocation: true
 ---
 
 # Swarm
@@ -28,6 +27,7 @@ Track the four phases (Frame, Fan out, Aggregate, Report) before launching anyth
 Launch all N workers in one parallel batch via `delegate_task` (`mode: "async"`, or native subagents when same-provider and shared with no extra settings). Do not poll `task_status`; end your turn and let completion wake you.
 
 Every brief stands alone and instructs the worker not to spawn subagents. Include:
+
 - Goal and scope
 - Exact slice or race arm
 - How to verify
@@ -46,6 +46,7 @@ Read the terminal results. Drop any result that omits the SHAs or measurement me
 ## Phase D: Report
 
 Return one consolidated in-chat report with:
+
 - Result table
 - Issue one-liners with evidence
 - Gaps or dropouts
