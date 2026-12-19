@@ -1,6 +1,6 @@
 ---
 name: lomzem-mode
-description: Session mode that loads every engineering principle up front. Use only when the user says 'lomzem mode'.
+description: Complete a task the way Lomzem prefers. Use only when the user says 'lomzem mode'.
 ---
 
 # Lomzem mode
