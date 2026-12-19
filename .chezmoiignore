@@ -19,6 +19,7 @@
 
 # Repository maintenance files stay in the source directory.
 AGENTS.md
+.agents/THIRD_PARTY_NOTICES.md
 .githooks
 .githooks/**
 SECURITY.md
